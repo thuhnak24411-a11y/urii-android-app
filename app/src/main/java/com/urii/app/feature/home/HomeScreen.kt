@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -888,8 +889,8 @@ private fun HeroBannerCarousel(
                     // Natural height layout — never squishes CTA even at large system font scale
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth(0.62f)
-                            .padding(start = 18.dp, end = 8.dp, top = 16.dp, bottom = 16.dp)
+                            .fillMaxWidth(0.67f)
+                            .padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 16.dp)
                     ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -937,7 +938,7 @@ private fun HeroBannerCarousel(
                                 .clickable(onClick = onClick)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -945,7 +946,7 @@ private fun HeroBannerCarousel(
                                     text = slide.cta,
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.5.sp
+                                        fontSize = 13.sp
                                     ),
                                     color = UriiColors.OnPrimary,
                                     maxLines = 1,
@@ -955,7 +956,7 @@ private fun HeroBannerCarousel(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = null,
                                     tint = UriiColors.OnPrimary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.requiredSize(16.dp)
                                 )
                             }
                         }

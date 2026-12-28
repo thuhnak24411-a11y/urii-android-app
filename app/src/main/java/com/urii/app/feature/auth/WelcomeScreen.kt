@@ -48,25 +48,24 @@ fun WelcomeScreen(
             .fillMaxSize()
             .background(UriiColors.Surface)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = UriiSpacing.Xl, vertical = UriiSpacing.Xl),
+            .padding(horizontal = UriiSpacing.Lg, vertical = UriiSpacing.Md),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
+            verticalArrangement = Arrangement.spacedBy(UriiSpacing.Xs)
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Image(
                 painter = painterResource(id = R.drawable.urii_logo_full),
                 contentDescription = "Urii",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .widthIn(max = 220.dp)
+                    .widthIn(max = 180.dp)
                     .fillMaxWidth()
-                    .height(130.dp)
+                    .height(94.dp)
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "Chào mừng đến với Urii",
                 style = MaterialTheme.typography.headlineLarge,
@@ -84,8 +83,8 @@ fun WelcomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = UriiSpacing.Xl),
-            verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
+                .padding(vertical = UriiSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(UriiSpacing.Sm)
         ) {
             WelcomeHighlightRow(
                 icon = Icons.Filled.AutoAwesome,
@@ -106,7 +105,7 @@ fun WelcomeScreen(
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(UriiSpacing.Sm),
+            verticalArrangement = Arrangement.spacedBy(UriiSpacing.Xs),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             UriiPrimaryButton(text = "Đăng nhập", onClick = onLoginClick)
@@ -138,9 +137,9 @@ private fun WelcomeHighlightRow(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(UriiSpacing.Md),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
+            horizontalArrangement = Arrangement.spacedBy(UriiSpacing.Sm)
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),

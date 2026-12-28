@@ -6,6 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.HttpException
 import java.io.IOException
+import java.net.SocketTimeoutException
 
 object HttpErrorParser {
     private val fallbackMessage = "Đã xảy ra lỗi. Vui lòng thử lại."
@@ -26,6 +27,11 @@ object HttpErrorParser {
                     cause = error
                 )
             }
+            is SocketTimeoutException -> ApiResult.Error(
+                message = "Máy chủ phản hồi quá lâu (hết thời gian chờ). Vui lòng thử lại sau.",
+                code = "TIMEOUT_ERROR",
+                cause = error
+            )
             is IOException -> ApiResult.Error(
                 message = "Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và địa chỉ Backend.",
                 code = "NETWORK_ERROR",

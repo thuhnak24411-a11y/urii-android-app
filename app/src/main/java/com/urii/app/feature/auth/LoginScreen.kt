@@ -125,15 +125,6 @@ fun LoginScreen(
         }
     }
 
-    if (state.showFacebookDialog) {
-        FacebookOAuthDialog(
-            forceAccountPicker = GoogleCredentialHelper.shouldForceFacebookAccountPicker(context),
-            onSuccess = viewModel::onFacebookSuccess,
-            onError = viewModel::onFacebookError,
-            onDismiss = viewModel::onFacebookDismiss
-        )
-    }
-
     val anySocialBusy = state.isLoading || state.isGoogleLoading || state.isFacebookLoading
 
     Column(
@@ -141,8 +132,8 @@ fun LoginScreen(
             .fillMaxSize()
             .background(UriiColors.Surface)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = UriiSpacing.PageMargin, vertical = UriiSpacing.Md),
-        verticalArrangement = Arrangement.spacedBy(UriiSpacing.Lg)
+            .padding(horizontal = UriiSpacing.PageMargin, vertical = UriiSpacing.Sm),
+        verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -162,16 +153,16 @@ fun LoginScreen(
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(UriiSpacing.Xs)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.urii_logo_full),
                 contentDescription = "Urii",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .widthIn(max = 175.dp)
+                    .widthIn(max = 148.dp)
                     .fillMaxWidth()
-                    .height(102.dp)
+                    .height(78.dp)
             )
             Text(
                 text = "Chào mừng trở lại!",
@@ -281,7 +272,14 @@ fun LoginScreen(
                         }
                     }
                 },
-                onFacebookClick = viewModel::onFacebookStart
+                onFacebookClick = {
+                    val launched = GoogleCredentialHelper.launchFacebookBrowserOAuth(context)
+                    if (launched) {
+                        viewModel.onFacebookBrowserLaunched()
+                    } else {
+                        viewModel.onFacebookError("Không tìm thấy trình duyệt để mở trang đăng nhập Facebook.")
+                    }
+                }
             )
 
             state.socialErrorMessage?.let { message ->

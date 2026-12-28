@@ -3,7 +3,6 @@ package com.urii.app.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.urii.app.core.common.ApiResult
-import com.urii.app.core.datastore.SessionUser
 import com.urii.app.domain.repository.AuthRepository
 import com.urii.app.domain.validation.AuthValidators
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,7 +23,7 @@ data class LoginUiState(
     val isGoogleLoading: Boolean = false,
     val awaitingBrowserGoogleAuth: Boolean = false,
     val isFacebookLoading: Boolean = false,
-    val showFacebookDialog: Boolean = false,
+    val awaitingBrowserFacebookAuth: Boolean = false,
     val errorMessage: String? = null,
     val socialErrorMessage: String? = null,
     val infoMessage: String? = null,
@@ -169,8 +168,13 @@ class LoginViewModel @Inject constructor(
 
     fun onGoogleBrowserResumedWithoutTicket() {
         _uiState.update {
-            if (it.awaitingBrowserGoogleAuth) {
-                it.copy(isGoogleLoading = false, awaitingBrowserGoogleAuth = false)
+            if (it.awaitingBrowserGoogleAuth || it.awaitingBrowserFacebookAuth) {
+                it.copy(
+                    isGoogleLoading = false,
+                    awaitingBrowserGoogleAuth = false,
+                    isFacebookLoading = false,
+                    awaitingBrowserFacebookAuth = false
+                )
             } else {
                 it
             }
@@ -184,6 +188,7 @@ class LoginViewModel @Inject constructor(
                     isGoogleLoading = provider != "facebook",
                     isFacebookLoading = provider == "facebook",
                     awaitingBrowserGoogleAuth = false,
+                    awaitingBrowserFacebookAuth = false,
                     errorMessage = null,
                     socialErrorMessage = null,
                     infoMessage = null
@@ -209,31 +214,14 @@ class LoginViewModel @Inject constructor(
         }
     }
 
-    fun onFacebookStart() {
+    fun onFacebookBrowserLaunched() {
         _uiState.update {
             it.copy(
                 isFacebookLoading = true,
-                showFacebookDialog = true,
+                awaitingBrowserFacebookAuth = true,
                 errorMessage = null,
                 socialErrorMessage = null,
                 infoMessage = null
-            )
-        }
-    }
-
-    fun onFacebookDismiss() {
-        _uiState.update {
-            it.copy(isFacebookLoading = false, showFacebookDialog = false)
-        }
-    }
-
-    fun onFacebookSuccess(token: String, user: SessionUser) {
-        authRepository.completeOAuthLogin(token, user)
-        _uiState.update {
-            it.copy(
-                isFacebookLoading = false,
-                showFacebookDialog = false,
-                loginSuccess = true
             )
         }
     }
@@ -242,7 +230,7 @@ class LoginViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 isFacebookLoading = false,
-                showFacebookDialog = false,
+                awaitingBrowserFacebookAuth = false,
                 socialErrorMessage = message
             )
         }

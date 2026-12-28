@@ -88,7 +88,7 @@ exports.register = async (req, res) => {
     await Otp.deleteMany({ email: normalizedEmail, purpose: 'register' });
 
     // Lưu OTP mới với hạn 60 giây
-    await Otp.create({
+    const createdOtp = await Otp.create({
       email: normalizedEmail,
       name: name.trim(),
       hashedPassword,
@@ -97,8 +97,13 @@ exports.register = async (req, res) => {
       createdAt: new Date()
     });
 
-    // Gửi email OTP
-    await sendOtpEmail(normalizedEmail, name.trim(), otp, 'register');
+    // Gửi email OTP (xóa bản ghi nếu gửi thất bại để không lưu OTP rác)
+    try {
+      await sendOtpEmail(normalizedEmail, name.trim(), otp, 'register');
+    } catch (emailError) {
+      await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+      throw emailError;
+    }
 
     res.status(200).json({
       requireOtp: true,
@@ -110,8 +115,11 @@ exports.register = async (req, res) => {
       res.status(409).json({ message: 'Email đã tồn tại.' });
       return;
     }
-    console.error('Lỗi gửi OTP đăng ký:', error);
-    res.status(500).json({ message: 'Không thể xử lý yêu cầu đăng ký lúc này.' });
+    console.error('Lỗi gửi OTP đăng ký:', error.code || error.name, error.message);
+    res.status(error.httpStatus || 500).json({
+      message: error.httpStatus ? error.message : 'Không thể xử lý yêu cầu đăng ký lúc này.',
+      ...(error.code && error.httpStatus ? { code: error.code } : {})
+    });
   }
 };
 
@@ -212,8 +220,11 @@ exports.resendOtp = async (req, res) => {
       message: 'Mã xác thực OTP mới đã được gửi đến email của bạn. Mã có hiệu lực trong 60 giây.'
     });
   } catch (error) {
-    console.error('Lỗi gửi lại mã OTP:', error);
-    return res.status(500).json({ message: 'Không thể gửi lại mã OTP lúc này.' });
+    console.error('Lỗi gửi lại mã OTP:', error.code || error.name, error.message);
+    return res.status(error.httpStatus || 500).json({
+      message: error.httpStatus ? error.message : 'Không thể gửi lại mã OTP lúc này.',
+      ...(error.code && error.httpStatus ? { code: error.code } : {})
+    });
   }
 };
 
@@ -256,7 +267,7 @@ exports.forgotPassword = async (req, res) => {
     try {
       await sendOtpEmail(normalizedEmail, user.name, otp, 'reset-password', { strict: adminOnly });
     } catch (error) {
-      if (adminOnly) await Otp.deleteOne({ _id: created._id });
+      await Otp.deleteOne({ _id: created._id }).catch(() => {});
       throw error;
     }
 
@@ -264,8 +275,11 @@ exports.forgotPassword = async (req, res) => {
       message: 'Mã xác thực OTP đã được gửi đến email của bạn. Mã có hiệu lực trong 60 giây.'
     });
   } catch (error) {
-    console.error('Password recovery operation failed.');
-    return res.status(500).json({ message: 'Không thể xử lý yêu cầu quên mật khẩu lúc này.' });
+    console.error('Password recovery operation failed:', error.code || error.name, error.message);
+    return res.status(error.httpStatus || 500).json({
+      message: error.httpStatus ? error.message : 'Không thể xử lý yêu cầu quên mật khẩu lúc này.',
+      ...(error.code && error.httpStatus ? { code: error.code } : {})
+    });
   } finally { if (locked) adminResetSending.delete(normalizedEmail); }
 };
 
@@ -1003,18 +1017,53 @@ exports.oauthCallback = async (req, res) => {
         user = currentUser;
       } else {
         if (!linkedByProviderId) {
-          sendOAuthCallbackResult(req, res, 403, provider, {
-            message: 'Tài khoản Facebook này chưa được liên kết với tài khoản Urii. Vui lòng đăng nhập và liên kết Facebook trước.'
-          });
-          return;
+          if (isAndroidClient) {
+            const hasValidEmail = EMAIL_PATTERN.test(email);
+            if (hasValidEmail) {
+              const existingByEmail = await User.findOne({ email }).select('+password +sessionVersion');
+              if (existingByEmail) {
+                sendOAuthCallbackResult(req, res, 409, provider, {
+                  message: 'Email Facebook này đã thuộc một tài khoản Urii. Vui lòng đăng nhập bằng Email/Google rồi vào Hồ sơ → Liên kết Facebook.'
+                });
+                return;
+              }
+            }
+            const accountEmail = hasValidEmail ? email : `fb-${providerUserId}@facebook.urii.local`;
+            const displayName = (typeof identity.name === 'string' && identity.name.trim())
+              ? identity.name.trim()
+              : (hasValidEmail ? email.split('@')[0] : 'Thành viên Facebook');
+            user = await User.create({
+              name: displayName,
+              email: accountEmail,
+              avatar: '/images/avatar-non.jpg',
+              role: 'user',
+              joinDate: new Date().toLocaleDateString('vi-VN'),
+              authProviders: ['facebook'],
+              oauthAccounts: [{ provider: 'facebook', providerUserId }]
+            });
+            await createAdminNotification({
+              typeId: 'ADMIN_USER_NEW_REGISTERED',
+              eventId: String(user._id),
+              actorUserId: user._id,
+              reference: { actorUserId: String(user._id) },
+              title: 'Thành viên mới',
+              message: 'Có thành viên mới vừa đăng ký tài khoản.'
+            });
+          } else {
+            sendOAuthCallbackResult(req, res, 403, provider, {
+              message: 'Tài khoản Facebook này chưa được liên kết với tài khoản Urii. Vui lòng đăng nhập và liên kết Facebook trước.'
+            });
+            return;
+          }
+        } else {
+          if (!['user', 'admin'].includes(linkedByProviderId.role)) {
+            sendOAuthCallbackResult(req, res, 403, provider, {
+              message: 'Tài khoản không có quyền đăng nhập qua OAuth.'
+            });
+            return;
+          }
+          user = linkedByProviderId;
         }
-        if (!['user', 'admin'].includes(linkedByProviderId.role)) {
-          sendOAuthCallbackResult(req, res, 403, provider, {
-            message: 'Tài khoản không có quyền đăng nhập qua OAuth.'
-          });
-          return;
-        }
-        user = linkedByProviderId;
       }
     }
 

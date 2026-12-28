@@ -281,14 +281,39 @@ object GoogleCredentialHelper {
     }
 
     /**
-     * Launches the Railway Google OAuth flow in Chrome Custom Tabs (or default browser).
-     * Works on ANY developer machine, emulator, or APK without requiring each machine's SHA-1
-     * to be registered in Google Cloud Console.
+     * Launches the Railway Google or Facebook OAuth flow in Chrome Custom Tabs (or default browser).
+     * Works reliably on real devices (avoiding blank/blocked embedded WebViews) and on any machine
+     * without requiring per-machine SHA-1 or Key Hash setup.
      */
-    fun launchGoogleBrowserOAuth(context: Context, selectAccount: Boolean = true): Boolean {
+    fun launchGoogleBrowserOAuth(context: Context, selectAccount: Boolean = true): Boolean =
+        launchBrowserOAuth(context, provider = "google", selectAccount = selectAccount)
+
+    fun launchFacebookBrowserOAuth(context: Context): Boolean =
+        launchBrowserOAuth(context, provider = "facebook", selectAccount = false)
+
+    fun launchFacebookLinkBrowserOAuth(context: Context, jwtToken: String): Boolean {
+        val baseUrl = NetworkConfig.apiBaseUrl.trimEnd('/')
+        val encodedToken = android.net.Uri.encode(jwtToken)
+        val oauthUri = "$baseUrl/api/auth/oauth/facebook?client=android&token=$encodedToken".toUri()
+        return openCustomTab(context, "facebook-link", oauthUri)
+    }
+
+    private fun launchBrowserOAuth(
+        context: Context,
+        provider: String,
+        selectAccount: Boolean
+    ): Boolean {
         val baseUrl = NetworkConfig.apiBaseUrl.trimEnd('/')
         val query = if (selectAccount) "client=android&select=1" else "client=android"
-        val oauthUri = "$baseUrl/api/auth/oauth/google?$query".toUri()
+        val oauthUri = "$baseUrl/api/auth/oauth/$provider?$query".toUri()
+        return openCustomTab(context, provider, oauthUri)
+    }
+
+    private fun openCustomTab(
+        context: Context,
+        label: String,
+        oauthUri: android.net.Uri
+    ): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, oauthUri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             putExtras(Bundle().apply {
@@ -302,7 +327,7 @@ object GoogleCredentialHelper {
             context.startActivity(intent)
             true
         }.getOrElse { err ->
-            Log.w(TAG, "Failed to launch browser Google OAuth: ${err.message}", err)
+            Log.w(TAG, "Failed to launch browser $label OAuth: ${err.message}", err)
             false
         }
     }

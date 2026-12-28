@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -97,6 +98,9 @@ import com.urii.app.data.ReviewDto
 import com.urii.app.data.UpdateProfileRequest
 import com.urii.app.data.UriiRepository
 import com.urii.app.data.UserVoucherDto
+import com.urii.app.domain.repository.AuthRepository
+import com.urii.app.feature.auth.GoogleCredentialHelper
+import com.urii.app.feature.auth.MobileOAuthBus
 import com.urii.app.feature.auth.UriiFormField
 import com.urii.app.feature.auth.UriiPrimaryButton
 import com.urii.app.feature.auth.UriiSecondaryButton
@@ -295,11 +299,30 @@ data class AccountState(
 @HiltViewModel
 class AccountViewModel @Inject constructor(
     private val repo: UriiRepository,
+    private val authRepository: AuthRepository,
     val sessionStore: SessionStore,
     private val addressStore: AddressBookLocalStore
 ) : ViewModel() {
     private val _state = MutableStateFlow(AccountState())
     val state: StateFlow<AccountState> = _state.asStateFlow()
+
+    fun exchangeFacebookLinkTicket(ticket: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true) }
+            when (val res = authRepository.exchangeMobileOAuthTicket(ticket)) {
+                is ApiResult.Success -> _state.update {
+                    it.copy(loading = false, toast = "Liên kết tài khoản Facebook thành công!")
+                }
+                is ApiResult.Error -> _state.update {
+                    it.copy(loading = false, toast = res.message)
+                }
+            }
+        }
+    }
+
+    fun showToast(message: String) {
+        _state.update { it.copy(toast = message) }
+    }
 
     fun updateProfile(name: String, phone: String, birth: String, address: String, interests: String) {
         viewModelScope.launch {
@@ -446,12 +469,21 @@ class AccountViewModel @Inject constructor(
 fun ProfileEditScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewModel: AccountViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val user by viewModel.sessionStore.currentUser.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pendingOAuthEvent by MobileOAuthBus.pendingEvent.collectAsStateWithLifecycle()
     var name by remember(user?.id) { mutableStateOf(user?.name.orEmpty()) }
     var phone by remember(user?.id) { mutableStateOf(user?.phone.orEmpty()) }
     var birth by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var interests by remember { mutableStateOf("") }
     LaunchedEffect(state.toast) { state.toast?.let { onShowMessage(it); viewModel.consumeToast() } }
+    LaunchedEffect(pendingOAuthEvent) {
+        val event = pendingOAuthEvent ?: return@LaunchedEffect
+        if (event.provider == "facebook") {
+            MobileOAuthBus.consume()
+            viewModel.exchangeFacebookLinkTicket(event.ticket)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar("Hồ sơ cá nhân", onBack = onBack)
@@ -464,6 +496,50 @@ fun ProfileEditScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewM
             UriiPrimaryButton("Lưu thay đổi", onClick = {
                 viewModel.updateProfile(name, phone, birth, address, interests)
             }, loading = state.loading)
+
+            Spacer(Modifier.height(4.dp))
+            Text("Tài khoản liên kết", style = MaterialTheme.typography.titleMedium, color = UriiColors.OnSurface)
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = UriiColors.SurfaceCard,
+                border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !state.loading) {
+                            val token = viewModel.sessionStore.getToken()
+                            if (token.isNullOrBlank()) {
+                                viewModel.showToast("Vui lòng đăng nhập lại để liên kết Facebook.")
+                            } else if (!GoogleCredentialHelper.launchFacebookLinkBrowserOAuth(context, token)) {
+                                viewModel.showToast("Không tìm thấy trình duyệt để liên kết Facebook.")
+                            }
+                        }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_facebook_logo),
+                        contentDescription = "Facebook",
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Liên kết Facebook", style = MaterialTheme.typography.titleSmall, color = UriiColors.OnSurface)
+                        Text(
+                            "Liên kết để đăng nhập nhanh bằng Facebook lần sau",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = UriiColors.OnSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = UriiColors.OnSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
