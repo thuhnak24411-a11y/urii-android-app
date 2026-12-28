@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Urii</string>
+    <string name="app_tagline">Ủi cả thế giới</string>
+    <string name="nav_home">Trang chủ</string>
+    <string name="nav_products">Sản phẩm</string>
+    <string name="nav_maps">Map mẫu</string>
+    <string name="nav_orders">Đơn hàng</string>
+    <string name="nav_account">Tài khoản</string>
+    <string name="coming_soon">Sắp ra mắt</string>
+</resources>

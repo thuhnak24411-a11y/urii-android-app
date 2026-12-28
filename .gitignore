@@ -27,9 +27,17 @@ render.experimental.xml
 # Keystore files
 *.jks
 *.keystore
+keystore.properties
 
 # Google Services (e.g. APIs or Firebase)
 google-services.json
 
 # Android Profiling
 *.hprof
+
+# Copied backend local secrets/artifacts
+backend/node_modules/
+backend/.env
+backend/.seed-user-credentials.json
+backend/.seed-user-credentials.json.tmp
+backend/private/chat-attachments/
