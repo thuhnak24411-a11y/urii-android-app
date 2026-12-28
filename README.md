@@ -203,7 +203,7 @@ keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -sto
    - Seed Admin: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`
    - Google OAuth: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CALLBACK_URL`
    - Facebook OAuth: `FACEBOOK_OAUTH_CLIENT_ID`, `FACEBOOK_OAUTH_CLIENT_SECRET`, `FACEBOOK_OAUTH_CALLBACK_URL`, `FACEBOOK_GRAPH_VERSION`
-   - Email OTP (Gmail REST API qua HTTPS 443 — khuyến nghị trên Railway): `EMAIL_USER`, `EMAIL_FROM_NAME`, `GMAIL_REFRESH_TOKEN` *(dùng chung `GOOGLE_OAUTH_CLIENT_ID`/`GOOGLE_OAUTH_CLIENT_SECRET` hoặc đặt riêng `GMAIL_CLIENT_ID`/`GMAIL_CLIENT_SECRET`)*; fallback SMTP local: `EMAIL_APP_PASSWORD` *(tùy chọn `SMTP_HOST`, `SMTP_PORT`)*
+   - Email OTP (ưu tiên HTTPS 443 trên Railway): `EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_FROM_NAME` *(Google Apps Script Web App — không hết hạn 7 ngày)*; hoặc `GMAIL_REFRESH_TOKEN`, `EMAIL_USER` *(Gmail REST API)*; fallback SMTP local: `EMAIL_APP_PASSWORD`
    - AI Chat: `GEMINI_API_KEY`
    - VietQR / SePay: `SEPAY_WEBHOOK_API_KEY`, `SEPAY_WEBHOOK_SECRET`, `SEPAY_WEBHOOK_TOLERANCE_SECONDS`, `PAYMENT_QR_BANK_CODE`, `PAYMENT_QR_ACCOUNT_NUMBER`, `PAYMENT_QR_ACCOUNT_NAME`, `PAYMENT_QR_TEMPLATE`
 5. Trong **MongoDB Atlas → Network Access**, cho phép IP từ Railway kết nối (`0.0.0.0/0` kèm mật khẩu DB mạnh).
@@ -219,11 +219,11 @@ keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -sto
 - `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp`, `POST /api/auth/forgot-password` → đang hoạt động
 
 ### Kiểm tra Email OTP
-- `backend/services/emailService.js` ưu tiên **Gmail REST API (HTTPS port 443)** khi có `GMAIL_REFRESH_TOKEN` (không bị tường lửa SMTP của Railway chặn), tự cache `access_token` và tự làm mới khi gặp `401`. Khi không đặt `GMAIL_REFRESH_TOKEN`, dịch vụ fallback về **Gmail SMTP (`smtp.gmail.com:587`, `secure: false`, STARTTLS)** với một transporter dùng chung (phù hợp chạy local).
+- `backend/services/emailService.js` gửi OTP theo thứ tự ưu tiên: **1) Google Apps Script Web App** (`EMAIL_WEBHOOK_URL` — HTTPS 443, gửi thẳng từ Gmail, không hết hạn 7 ngày) → **2) Gmail REST API** (`GMAIL_REFRESH_TOKEN` — HTTPS 443) → **3) Gmail SMTP** (`smtp.gmail.com:587`, `secure: false`, STARTTLS — dùng cho local).
 - Trên Railway, mở **Deploy Logs** ngay sau khi bấm gửi OTP để kiểm tra:
-  - Thấy `[URII OTP EMAIL] Email đã được gửi thành công qua Gmail API` → gửi mail bình thường qua HTTPS 443.
-  - Thấy `GMAIL_API_AUTH_FAILED` → kiểm tra lại `GMAIL_REFRESH_TOKEN` (scope `https://www.googleapis.com/auth/gmail.send`) và `GOOGLE_OAUTH_CLIENT_ID`/`GOOGLE_OAUTH_CLIENT_SECRET`.
-  - Thấy `SMTP_BLOCKED_OR_TIMEOUT` → Railway chưa có `GMAIL_REFRESH_TOKEN` và đang chặn cổng SMTP 587; hãy cấu hình `GMAIL_REFRESH_TOKEN`.
+  - Thấy `[URII OTP EMAIL] Email đã được gửi thành công qua Apps Script Webhook` (hoặc `Gmail API`) → gửi mail thành công.
+  - Thấy `EMAIL_WEBHOOK_AUTH_FAILED` → kiểm tra lại `EMAIL_WEBHOOK_SECRET` và quyền truy cập Web App (**Anyone**).
+  - Thấy `SMTP_BLOCKED_OR_TIMEOUT` → Railway chưa cấu hình `EMAIL_WEBHOOK_URL` / `GMAIL_REFRESH_TOKEN` và đang chặn cổng SMTP 587.
 
 ### Xử lý lỗi thường gặp trên Railway
 | Triệu chứng | Nguyên nhân | Cách khắc phục |

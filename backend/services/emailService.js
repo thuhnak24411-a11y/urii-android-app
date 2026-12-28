@@ -3,6 +3,7 @@ const nodemailer = require('nodemailer');
 const DEFAULT_SMTP_HOST = 'smtp.gmail.com';
 const DEFAULT_SMTP_PORT = 587;
 const DEFAULT_FROM_NAME = 'Urii Handmade';
+const WEBHOOK_TIMEOUT_MS = 15000;
 const GMAIL_API_TIMEOUT_MS = 10000;
 const SMTP_CONNECTION_TIMEOUT_MS = 8000;
 const SMTP_GREETING_TIMEOUT_MS = 8000;
@@ -62,6 +63,9 @@ function getMailConfig() {
   const secure = port === 465;
   const fromName = sanitizeHeaderText(process.env.EMAIL_FROM_NAME, DEFAULT_FROM_NAME);
 
+  const webhookUrl = (process.env.EMAIL_WEBHOOK_URL || '').trim();
+  const webhookSecret = (process.env.EMAIL_WEBHOOK_SECRET || '').trim();
+
   const gmailRefreshToken = (process.env.GMAIL_REFRESH_TOKEN || '').trim();
   const gmailClientId = (process.env.GMAIL_CLIENT_ID || process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim();
   const gmailClientSecret = (process.env.GMAIL_CLIENT_SECRET || process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim();
@@ -73,6 +77,8 @@ function getMailConfig() {
     port,
     secure,
     fromName,
+    webhookUrl,
+    webhookSecret,
     gmailRefreshToken,
     gmailClientId,
     gmailClientSecret
@@ -108,6 +114,52 @@ function getTransporter(config) {
   });
 
   return cachedTransporter;
+}
+
+async function sendViaWebhook(config, { toEmail, subject, htmlContent }) {
+  if (!config.webhookUrl) return null;
+
+  const response = await fetch(config.webhookUrl, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      secret: config.webhookSecret || undefined,
+      to: toEmail,
+      fromName: config.fromName,
+      subject,
+      htmlBody: htmlContent
+    }),
+    signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS)
+  });
+
+  const rawText = await response.text().catch(() => '');
+  let data = null;
+  try {
+    data = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok || !data || data.ok !== true) {
+    const errReason = data?.error || (response.ok ? 'INVALID_WEBHOOK_RESPONSE' : `HTTP_${response.status}`);
+    console.error('[URII OTP EMAIL] Gửi email qua Apps Script Webhook thất bại:', errReason);
+    if (errReason === 'UNAUTHORIZED' || response.status === 401 || response.status === 403) {
+      throw createEmailError(
+        'EMAIL_WEBHOOK_AUTH_FAILED',
+        'Xác thực Email Webhook thất bại. Vui lòng kiểm tra EMAIL_WEBHOOK_SECRET và quyền truy cập Web App (Anyone).',
+        503
+      );
+    }
+    throw createEmailError(
+      'EMAIL_WEBHOOK_FAILED',
+      'Không thể gửi email xác thực OTP qua Email Webhook lúc này.',
+      502
+    );
+  }
+
+  console.log('[URII OTP EMAIL] Email đã được gửi thành công qua Apps Script Webhook.');
+  return { success: true, provider: 'apps-script' };
 }
 
 async function getGmailAccessToken(config, forceRefresh = false) {
@@ -227,8 +279,9 @@ async function sendViaGmailApi(config, { toEmail, subject, htmlContent }) {
 
 /**
  * Gửi email chứa mã OTP xác thực:
- * - Ưu tiên Gmail REST API qua HTTPS (port 443, không bị Railway chặn SMTP) khi có GMAIL_REFRESH_TOKEN.
- * - Fallback sang Gmail SMTP (Nodemailer smtp.gmail.com:587, secure=false, STARTTLS) với transporter dùng chung.
+ * 1. Ưu tiên Google Apps Script Web App (EMAIL_WEBHOOK_URL — HTTPS 443, gửi thẳng từ Gmail, không hết hạn 7 ngày).
+ * 2. Kế đến Gmail REST API (GMAIL_REFRESH_TOKEN — HTTPS 443).
+ * 3. Fallback Gmail SMTP (Nodemailer smtp.gmail.com:587, secure=false, STARTTLS) với transporter dùng chung.
  * @param {string} toEmail Email người nhận
  * @param {string} name Tên người nhận
  * @param {string} otp Mã OTP 6 chữ số
@@ -282,6 +335,21 @@ async function sendOtpEmail(toEmail, name, otp, purpose = 'register', options = 
     </div>
   `;
 
+  if (config.webhookUrl) {
+    try {
+      const webhookResult = await sendViaWebhook(config, { toEmail, subject, htmlContent });
+      if (webhookResult) return webhookResult;
+    } catch (error) {
+      if (error.code && error.httpStatus) throw error;
+      console.error('[URII OTP EMAIL] Lỗi kết nối Email Webhook:', error.name, error.message);
+      throw createEmailError(
+        'EMAIL_WEBHOOK_FAILED',
+        'Không thể kết nối Email Webhook lúc này.',
+        502
+      );
+    }
+  }
+
   if (config.gmailRefreshToken) {
     try {
       const apiResult = await sendViaGmailApi(config, { toEmail, subject, htmlContent });
@@ -300,7 +368,7 @@ async function sendOtpEmail(toEmail, name, otp, purpose = 'register', options = 
   const transporter = getTransporter(config);
 
   if (!transporter) {
-    console.warn('[URII OTP EMAIL] Email chưa được cấu hình (thiếu GMAIL_REFRESH_TOKEN hoặc EMAIL_USER/EMAIL_APP_PASSWORD).');
+    console.warn('[URII OTP EMAIL] Email chưa được cấu hình (thiếu EMAIL_WEBHOOK_URL, GMAIL_REFRESH_TOKEN hoặc EMAIL_USER/EMAIL_APP_PASSWORD).');
     if (options.strict) {
       throw createEmailError(
         'EMAIL_NOT_CONFIGURED',
@@ -326,10 +394,10 @@ async function sendOtpEmail(toEmail, name, otp, purpose = 'register', options = 
     const isNetworkBlockedOrTimeout = ['ETIMEDOUT', 'ECONNECTION', 'ENETUNREACH', 'ECONNREFUSED', 'ESOCKET'].includes(errCode)
       || /timeout/i.test(error.message || '');
     if (isNetworkBlockedOrTimeout) {
-      console.error('[URII OTP EMAIL] Gợi ý: Máy chủ không thể kết nối smtp.gmail.com (cổng 587 bị chặn). Hãy cấu hình GMAIL_REFRESH_TOKEN để gửi qua Gmail API (HTTPS 443).');
+      console.error('[URII OTP EMAIL] Gợi ý: Máy chủ không thể kết nối smtp.gmail.com (cổng 587 bị chặn). Hãy cấu hình EMAIL_WEBHOOK_URL hoặc GMAIL_REFRESH_TOKEN.');
       throw createEmailError(
         'SMTP_BLOCKED_OR_TIMEOUT',
-        'Máy chủ không kết nối được Gmail SMTP (cổng 587 bị chặn). Vui lòng cấu hình GMAIL_REFRESH_TOKEN để gửi qua Gmail API (HTTPS).',
+        'Máy chủ không kết nối được Gmail SMTP (cổng 587 bị chặn). Vui lòng cấu hình EMAIL_WEBHOOK_URL để gửi qua HTTPS.',
         503
       );
     }
