@@ -191,13 +191,13 @@ private fun CreateFeatureCard(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = UriiColors.SurfaceCard,
-        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
-        shadowElevation = 1.dp,
+        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+        shadowElevation = 3.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -270,12 +270,13 @@ private fun CreateQuickShortcut(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = UriiColors.SurfaceCard,
-        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+        shadowElevation = 2.dp,
         modifier = modifier
             .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
     ) {
         Row(

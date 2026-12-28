@@ -555,7 +555,7 @@ fun ProductDetailScreen(
                                 Surface(
                                     shape = MaterialTheme.shapes.small,
                                     color = UriiColors.SurfaceCard,
-                                    border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                                    border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

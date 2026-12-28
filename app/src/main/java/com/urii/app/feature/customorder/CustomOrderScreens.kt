@@ -244,7 +244,7 @@ fun CustomOrderHistoryScreen(
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = UriiColors.SurfaceCard,
-                        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                         modifier = Modifier.fillMaxWidth().clickable { onOpenDetail(item.id) }
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

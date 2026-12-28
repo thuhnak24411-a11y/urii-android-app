@@ -39,4 +39,19 @@ object UriiColors {
     val OnError = Color(0xFFFFFFFF)
     val ErrorContainer = Color(0xFFFFDAD6)
     val OnErrorContainer = Color(0xFF690005)
+
+    // Soft pastel Welcome concept tokens shared across the app
+    val HeroCream = Color(0xFFFEFBF6)
+    val SoftCardBorder = Color(0xFFF3E7E5)
+    val SoftDivider = Color(0xFFF2DDD9)
+    val SoftInputBg = Color(0xFFFBF5F3)
+    val SoftBlushTint = Color(0xFFFFF1EE)
+    val SoftTaglineBorder = Color(0xFFF6D9D5)
+    val SoftDotMuted = Color(0xFFF4CECB)
+    val SoftDotLight = Color(0xFFF9E2E0)
+    val SoftProductsTile = Color(0xFFFDEDED)
+    val SoftMapsTile = Color(0xFFFBF3E0)
+    val SoftOrderTile = Color(0xFFFFECE5)
+    val SoftLavenderTile = Color(0xFFEFEAFD)
+    val SoftSkyTile = Color(0xFFE5F1FD)
 }

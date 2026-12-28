@@ -560,12 +560,13 @@ internal fun HomeScreenContent(
                             ) {
                                 items(filteredMaps, key = { it.mapId }) { map ->
                                     Surface(
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = RoundedCornerShape(20.dp),
                                         color = UriiColors.SurfaceCard,
-                                        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                                        shadowElevation = 2.dp,
+                                        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                                         modifier = Modifier
                                             .width(120.dp)
-                                            .clip(RoundedCornerShape(16.dp))
+                                            .clip(RoundedCornerShape(20.dp))
                                             .clickable { onOpenMapDetail(map.mapId) }
                                     ) {
                                         Column {
@@ -605,13 +606,14 @@ internal fun HomeScreenContent(
                         }
                         items(filteredBlogs.take(4), key = { it.id }) { blog ->
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 color = UriiColors.SurfaceCard,
-                                border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                                shadowElevation = 2.dp,
+                                border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = UriiSpacing.PageMargin)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(20.dp))
                                     .clickable { onOpenBlogDetail(blog.slug) }
                             ) {
                                 Row(
@@ -1094,7 +1096,7 @@ private fun CategoryIconChip(
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = if (selected) UriiColors.Primary else UriiColors.SurfaceCard,
-        border = if (selected) null else BorderStroke(1.dp, UriiColors.OutlineVariant),
+        border = if (selected) null else BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
         modifier = Modifier
             .heightIn(min = 38.dp)
             .clip(RoundedCornerShape(999.dp))

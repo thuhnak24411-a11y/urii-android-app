@@ -1,13 +1,14 @@
 package com.urii.app.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,9 +37,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +52,86 @@ import com.urii.app.R
 import com.urii.app.core.common.CurrencyFormatter
 import com.urii.app.core.network.ImageUrlResolver
 import com.urii.app.data.ProductDto
+
+/**
+ * Shared soft-pastel background matching the Welcome onboarding concept,
+ * with delicate blush corner blobs and Perler-inspired bead dots.
+ */
+@Composable
+fun UriiSoftBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                brush = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to UriiColors.Surface,
+                        0.36f to UriiColors.HeroCream,
+                        0.56f to UriiColors.PrimaryContainer.copy(alpha = 0.42f),
+                        1.0f to UriiColors.Surface
+                    )
+                )
+            )
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            val topLeftBlob = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(w * 0.34f, 0f)
+                cubicTo(w * 0.28f, h * 0.08f, w * 0.14f, h * 0.11f, 0f, h * 0.12f)
+                close()
+            }
+            drawPath(path = topLeftBlob, color = UriiColors.PrimaryContainer.copy(alpha = 0.85f))
+
+            val topRightBlob = Path().apply {
+                moveTo(w, 0f)
+                lineTo(w * 0.78f, 0f)
+                cubicTo(w * 0.82f, h * 0.07f, w * 0.90f, h * 0.10f, w, h * 0.11f)
+                close()
+            }
+            drawPath(path = topRightBlob, color = UriiColors.PrimaryContainer.copy(alpha = 0.65f))
+
+            val dotColor = UriiColors.Secondary.copy(alpha = 0.10f)
+            listOf(
+                Offset(w * 0.08f, h * 0.045f) to 3.5.dp.toPx(),
+                Offset(w * 0.13f, h * 0.075f) to 2.5.dp.toPx(),
+                Offset(w * 0.91f, h * 0.04f) to 3.5.dp.toPx(),
+                Offset(w * 0.87f, h * 0.07f) to 2.5.dp.toPx(),
+                Offset(w * 0.94f, h * 0.085f) to 2.dp.toPx()
+            ).forEach { (center, radius) ->
+                drawCircle(color = dotColor, radius = radius, center = center)
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+fun UriiTaglinePill(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = UriiColors.PrimaryContainer,
+        border = BorderStroke(1.dp, UriiColors.SoftTaglineBorder)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.ExtraBold
+            ),
+            color = UriiColors.Primary,
+            modifier = Modifier.padding(horizontal = 22.dp, vertical = 5.dp)
+        )
+    }
+}
 
 @Composable
 fun UriiTopBar(
@@ -59,8 +144,8 @@ fun UriiTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = if (onBack != null) 4.dp else UriiSpacing.PageMargin),
+                    .height(58.dp)
+                    .padding(horizontal = if (onBack != null) 6.dp else UriiSpacing.PageMargin),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onBack != null) {
@@ -68,23 +153,23 @@ fun UriiTopBar(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Quay lại",
-                            tint = UriiColors.OnSurface
+                            tint = UriiColors.Primary
                         )
                     }
                 }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold
                     ),
-                    color = UriiColors.OnSurface,
+                    color = UriiColors.Primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 actions()
             }
-            HorizontalDivider(thickness = 0.5.dp, color = UriiColors.OutlineVariant)
+            HorizontalDivider(thickness = 0.8.dp, color = UriiColors.SoftDivider)
         }
     }
 }
@@ -125,14 +210,21 @@ fun UriiEmptyView(
             .fillMaxWidth()
             .padding(UriiSpacing.Xl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(UriiSpacing.Sm)
+        verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
     ) {
-        Icon(
-            imageVector = Icons.Filled.Inbox,
-            contentDescription = null,
-            tint = UriiColors.Outline,
-            modifier = Modifier.size(48.dp)
-        )
+        Surface(
+            shape = CircleShape,
+            color = UriiColors.PrimaryContainer,
+            border = BorderStroke(1.dp, UriiColors.SoftTaglineBorder),
+            modifier = Modifier.size(72.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Inbox,
+                contentDescription = null,
+                tint = UriiColors.Primary.copy(alpha = 0.72f),
+                modifier = Modifier.padding(18.dp)
+            )
+        }
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
@@ -140,7 +232,7 @@ fun UriiEmptyView(
         )
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction) {
-                Text(actionLabel, color = UriiColors.Primary)
+                Text(actionLabel, color = UriiColors.Primary, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -157,14 +249,20 @@ fun UriiErrorView(
             .fillMaxWidth()
             .padding(UriiSpacing.Xl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(UriiSpacing.Sm)
+        verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
     ) {
-        Icon(
-            imageVector = Icons.Filled.ErrorOutline,
-            contentDescription = null,
-            tint = UriiColors.Error,
-            modifier = Modifier.size(44.dp)
-        )
+        Surface(
+            shape = CircleShape,
+            color = UriiColors.ErrorContainer,
+            modifier = Modifier.size(68.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.ErrorOutline,
+                contentDescription = null,
+                tint = UriiColors.Error,
+                modifier = Modifier.padding(17.dp)
+            )
+        }
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
@@ -191,7 +289,7 @@ fun UriiStatusBadge(
             style = MaterialTheme.typography.labelSmall,
             color = contentColor,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
         )
     }
 }
@@ -208,21 +306,21 @@ fun UriiProductCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         color = UriiColors.SurfaceCard,
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, UriiColors.OutlineVariant.copy(alpha = 0.85f))
+        shadowElevation = 3.dp,
+        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder)
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 6.dp, end = 6.dp, top = 6.dp)
+                    .padding(start = 7.dp, end = 7.dp, top = 7.dp)
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFFFF1EE))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(UriiColors.SoftBlushTint)
             ) {
                 AsyncImage(
                     model = ImageUrlResolver.resolve(product.image),
@@ -252,7 +350,7 @@ fun UriiProductCard(
                 Surface(
                     shape = CircleShape,
                     color = UriiColors.SurfaceCard.copy(alpha = 0.94f),
-                    shadowElevation = 1.dp,
+                    shadowElevation = 2.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
@@ -269,13 +367,13 @@ fun UriiProductCard(
                 }
             }
             Column(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = product.name,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold
                     ),
                     color = UriiColors.OnSurface,
                     maxLines = 2,
@@ -306,7 +404,7 @@ fun UriiProductCard(
                         Text(
                             text = CurrencyFormatter.formatVnd(product.displayPrice),
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
+                                fontWeight = FontWeight.ExtraBold
                             ),
                             color = UriiColors.Primary,
                             maxLines = 1,
@@ -326,6 +424,7 @@ fun UriiProductCard(
                     Surface(
                         shape = CircleShape,
                         color = UriiColors.Primary,
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)

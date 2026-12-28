@@ -638,7 +638,7 @@ fun CreateMapScreen(
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = UriiColors.SurfaceCard,
-                    border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                    border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f)
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {

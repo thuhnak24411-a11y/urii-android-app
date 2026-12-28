@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.urii.app.R
 import com.urii.app.core.designsystem.UriiColors
+import com.urii.app.core.designsystem.UriiSoftBackdrop
 import com.urii.app.core.designsystem.UriiSpacing
 import com.urii.app.core.designsystem.UriiTheme
 import com.urii.app.core.network.NetworkConfig
@@ -127,63 +128,73 @@ fun LoginScreen(
 
     val anySocialBusy = state.isLoading || state.isGoogleLoading || state.isFacebookLoading
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(UriiColors.Surface)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = UriiSpacing.PageMargin, vertical = UriiSpacing.Sm),
-        verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Quay lại",
-                    tint = UriiColors.OnSurface
+    UriiSoftBackdrop {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = UriiSpacing.PageMargin, vertical = UriiSpacing.Sm),
+            verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Quay lại",
+                        tint = UriiColors.Primary
+                    )
+                }
+                Text(
+                    text = "Đăng nhập",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = UriiColors.Primary
                 )
             }
-            Text(
-                text = "Đăng nhập",
-                style = MaterialTheme.typography.titleMedium,
-                color = UriiColors.OnSurfaceVariant
-            )
-        }
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.urii_logo_full),
-                contentDescription = "Urii",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .widthIn(max = 148.dp)
-                    .fillMaxWidth()
-                    .height(78.dp)
-            )
-            Text(
-                text = "Chào mừng trở lại!",
-                style = MaterialTheme.typography.headlineLarge,
-                color = UriiColors.OnSurface
-            )
-            Text(
-                text = "Đăng nhập để mua hạt ủi, lưu map mẫu và theo dõi đơn hàng.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = UriiColors.OnSurfaceVariant
-            )
-        }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.urii_logo_full),
+                    contentDescription = "Urii",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .widthIn(max = 148.dp)
+                        .fillMaxWidth()
+                        .height(78.dp)
+                )
+                Text(
+                    text = "Chào mừng trở lại!",
+                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = UriiColors.Primary
+                )
+                Text(
+                    text = "Đăng nhập để mua hạt ủi, lưu map mẫu và theo dõi đơn hàng.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = UriiColors.OnSurfaceVariant
+                )
+            }
 
-        state.infoMessage?.let {
-            UriiBannerNotice(message = it, tone = NoticeTone.SUCCESS)
-        }
-        state.errorMessage?.let {
-            UriiBannerNotice(message = it, tone = NoticeTone.ERROR)
-        }
+            state.infoMessage?.let {
+                UriiBannerNotice(message = it, tone = NoticeTone.SUCCESS)
+            }
+            state.errorMessage?.let {
+                UriiBannerNotice(message = it, tone = NoticeTone.ERROR)
+            }
 
-        Column(verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = UriiColors.SurfaceCard,
+                shadowElevation = 3.dp,
+                border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
+                ) {
             UriiFormField(
                 value = state.email,
                 onValueChange = viewModel::onEmailChange,
@@ -226,13 +237,14 @@ fun LoginScreen(
                 }
             }
 
-            UriiPrimaryButton(
-                text = "Đăng nhập",
-                onClick = viewModel::submitLogin,
-                loading = state.isLoading,
-                enabled = !state.isGoogleLoading && !state.isFacebookLoading
-            )
-        }
+                UriiPrimaryButton(
+                    text = "Đăng nhập",
+                    onClick = viewModel::submitLogin,
+                    loading = state.isLoading,
+                    enabled = !state.isGoogleLoading && !state.isFacebookLoading
+                )
+                }
+            }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -287,24 +299,25 @@ fun LoginScreen(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = UriiSpacing.Lg),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Chưa có tài khoản?",
-                style = MaterialTheme.typography.bodyMedium,
-                color = UriiColors.OnSurfaceVariant
-            )
-            TextButton(onClick = onNavigateRegister) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = UriiSpacing.Lg),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "Đăng ký ngay",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = UriiColors.Primary
+                    text = "Chưa có tài khoản?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = UriiColors.OnSurfaceVariant
                 )
+                TextButton(onClick = onNavigateRegister) {
+                    Text(
+                        text = "Đăng ký ngay",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = UriiColors.Primary
+                    )
+                }
             }
         }
     }
@@ -352,12 +365,12 @@ private fun SocialLoginLogoTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     Surface(
         shape = shape,
         color = UriiColors.SurfaceCard,
-        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
-        shadowElevation = 1.dp,
+        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+        shadowElevation = 3.dp,
         modifier = modifier
             .heightIn(min = 84.dp)
             .alpha(if (enabled || loading) 1f else 0.55f)

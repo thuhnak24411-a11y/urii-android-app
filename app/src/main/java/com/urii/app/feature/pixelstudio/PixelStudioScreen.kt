@@ -180,7 +180,7 @@ fun PixelStudioScreen(
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = if (levelIdx == idx) UriiColors.Primary else UriiColors.SurfaceCard,
-                        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                        border = if (levelIdx == idx) null else BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                         modifier = Modifier.clickable { levelIdx = idx }
                     ) {
                         Text(

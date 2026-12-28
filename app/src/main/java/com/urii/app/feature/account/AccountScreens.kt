@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -500,9 +501,10 @@ fun ProfileEditScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewM
             Spacer(Modifier.height(4.dp))
             Text("Tài khoản liên kết", style = MaterialTheme.typography.titleMedium, color = UriiColors.OnSurface)
             Surface(
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(22.dp),
                 color = UriiColors.SurfaceCard,
-                border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                shadowElevation = 2.dp,
+                border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -682,7 +684,7 @@ fun VouchersScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMode
             if (state.myVouchers.isEmpty()) item { UriiEmptyView("Bạn chưa lưu voucher nào.") }
             itemsIndexed(state.myVouchers, key = { idx, it -> "m_${idx}_${it.id.orEmpty()}_${it.voucherId}_${it.code}" }) { _, uv ->
                 val v = uv.asVoucher
-                Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, border = BorderStroke(1.dp, UriiColors.OutlineVariant), modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = UriiColors.SurfaceCard, shadowElevation = 2.dp, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(v.code, style = UriiMonoStyle, color = UriiColors.Primary)
@@ -729,7 +731,7 @@ fun MyReviewsScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMod
             item { Text("Đã đánh giá (${state.myReviews.size})", style = MaterialTheme.typography.titleMedium) }
             if (state.myReviews.isEmpty()) item { UriiEmptyView("Bạn chưa có đánh giá nào.") }
             items(state.myReviews, key = { it.id }) { r ->
-                Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, border = BorderStroke(1.dp, UriiColors.OutlineVariant), modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = UriiColors.SurfaceCard, shadowElevation = 2.dp, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(r.productName ?: r.productId, style = MaterialTheme.typography.labelLarge)
                         Text("★".repeat(r.rating.coerceIn(1, 5)), color = Color(0xFFE6A100))
@@ -781,9 +783,10 @@ fun NotificationsScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltVi
             else -> LazyColumn(contentPadding = PaddingValues(UriiSpacing.PageMargin), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.notifications, key = { it.id }) { n ->
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(20.dp),
                         color = if (n.isRead) UriiColors.SurfaceCard else UriiColors.PrimaryContainer,
-                        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                        shadowElevation = 2.dp,
+                        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                         modifier = Modifier.fillMaxWidth().clickable { if (!n.isRead) viewModel.markRead(n.id) }
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

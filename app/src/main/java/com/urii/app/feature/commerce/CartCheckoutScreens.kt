@@ -198,9 +198,10 @@ fun CartScreen(
                 ) {
                     items(state.items, key = { it.itemId }) { item ->
                         Surface(
-                            shape = MaterialTheme.shapes.medium,
+                            shape = RoundedCornerShape(20.dp),
                             color = UriiColors.SurfaceCard,
-                            border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                            shadowElevation = 2.dp,
+                            border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -663,7 +664,7 @@ fun VietQrPaymentScreen(
                             val mins = state.secondsLeft / 60
                             val secs = state.secondsLeft % 60
                             UriiStatusBadge("Tự động kiểm tra mỗi 4s • Còn %02d:%02d".format(mins, secs), UriiColors.Cream, UriiColors.OnCream)
-                            Surface(shape = MaterialTheme.shapes.large, color = UriiColors.SurfaceCard, border = BorderStroke(1.dp, UriiColors.OutlineVariant)) {
+                            Surface(shape = RoundedCornerShape(22.dp), color = UriiColors.SurfaceCard, shadowElevation = 3.dp, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder)) {
                                 AsyncImage(
                                     model = p.qrCodeUrl,
                                     contentDescription = "Mã VietQR",

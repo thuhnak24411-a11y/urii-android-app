@@ -154,7 +154,7 @@ fun OrdersScreen(
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = if (isSelected) UriiColors.Primary else UriiColors.SurfaceCard,
-                    border = if (isSelected) null else BorderStroke(1.dp, UriiColors.OutlineVariant),
+                    border = if (isSelected) null else BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                     modifier = Modifier.clickable { viewModel.selectTab(id) }
                 ) {
                     Text(

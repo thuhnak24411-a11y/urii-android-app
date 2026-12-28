@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -86,11 +87,12 @@ fun UriiBannerNotice(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = container
+        shape = RoundedCornerShape(16.dp),
+        color = container,
+        border = BorderStroke(0.8.dp, content.copy(alpha = 0.16f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = UriiSpacing.Md, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = UriiSpacing.Md, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UriiSpacing.Sm)
         ) {
@@ -120,16 +122,21 @@ fun UriiPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = UriiColors.Primary,
             contentColor = UriiColors.OnPrimary,
             disabledContainerColor = UriiColors.Primary.copy(alpha = 0.45f),
             disabledContentColor = UriiColors.OnPrimary
         ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 3.dp,
+            pressedElevation = 1.dp,
+            disabledElevation = 0.dp
+        ),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = UriiSpacing.MinTouchTarget)
+            .heightIn(min = 52.dp)
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -139,7 +146,12 @@ fun UriiPrimaryButton(
             )
             Spacer(modifier = Modifier.width(8.dp))
         }
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.ExtraBold
+            )
+        )
     }
 }
 
@@ -153,17 +165,22 @@ fun UriiSecondaryButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(1.dp, if (enabled) UriiColors.Primary else UriiColors.Outline),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.2.dp, if (enabled) UriiColors.Primary.copy(alpha = 0.72f) else UriiColors.SoftCardBorder),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = UriiColors.SurfaceCard,
             contentColor = UriiColors.Primary
         ),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = UriiSpacing.MinTouchTarget)
+            .heightIn(min = 50.dp)
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.Bold
+            )
+        )
     }
 }
 
@@ -183,10 +200,10 @@ fun UriiFormField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
             color = UriiColors.OnSurface
         )
         OutlinedTextField(
@@ -196,14 +213,14 @@ fun UriiFormField(
                 Text(
                     text = placeholder,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = UriiColors.OnSurfaceVariant.copy(alpha = 0.7f)
+                    color = UriiColors.OnSurfaceVariant.copy(alpha = 0.65f)
                 )
             },
             singleLine = true,
             enabled = enabled,
             isError = errorText != null,
             leadingIcon = leadingIcon?.let {
-                { Icon(imageVector = it, contentDescription = null, tint = UriiColors.OnSurfaceVariant) }
+                { Icon(imageVector = it, contentDescription = null, tint = UriiColors.Primary.copy(alpha = 0.75f)) }
             },
             trailingIcon = if (isPassword && onTogglePassword != null) {
                 {
@@ -229,13 +246,13 @@ fun UriiFormField(
             },
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            shape = MaterialTheme.shapes.small,
+            shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = UriiColors.SurfaceCard,
-                unfocusedContainerColor = UriiColors.SurfaceContainer,
-                disabledContainerColor = UriiColors.SurfaceContainer,
+                unfocusedContainerColor = UriiColors.SoftInputBg,
+                disabledContainerColor = UriiColors.SoftInputBg,
                 focusedBorderColor = UriiColors.Primary,
-                unfocusedBorderColor = UriiColors.OutlineVariant,
+                unfocusedBorderColor = UriiColors.SoftCardBorder,
                 errorBorderColor = UriiColors.Error,
                 cursorColor = UriiColors.Primary
             ),
@@ -251,9 +268,6 @@ fun UriiFormField(
     }
 }
 
-/**
- * Matches `guest-auth-sheet` from Google Stitch (`trang_ch_urii/code.html`).
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GuestAuthBottomSheet(
@@ -267,7 +281,7 @@ fun GuestAuthBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = UriiColors.SurfaceCard,
+        containerColor = UriiColors.Surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
@@ -290,26 +304,27 @@ fun GuestAuthBottomSheet(
                     Surface(
                         shape = CircleShape,
                         color = UriiColors.PrimaryContainer,
-                        modifier = Modifier.size(40.dp)
+                        border = BorderStroke(1.dp, UriiColors.SoftTaglineBorder),
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PersonOutline,
                             contentDescription = null,
                             tint = UriiColors.Primary,
-                            modifier = Modifier.padding(9.dp)
+                            modifier = Modifier.padding(10.dp)
                         )
                     }
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = UriiColors.OnSurface
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = UriiColors.Primary
                     )
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = "Đóng",
-                        tint = UriiColors.OnSurface
+                        tint = UriiColors.OnSurfaceVariant
                     )
                 }
             }

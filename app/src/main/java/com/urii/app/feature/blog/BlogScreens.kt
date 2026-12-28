@@ -357,7 +357,7 @@ fun BlogDetailScreen(
                 })
 
                 state.comments.forEach { c ->
-                    Surface(shape = MaterialTheme.shapes.small, color = UriiColors.SurfaceCard, border = BorderStroke(1.dp, UriiColors.OutlineVariant), modifier = Modifier.fillMaxWidth()) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, shadowElevation = 2.dp, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${c.author ?: "Thành viên"} • ${c.time.orEmpty()}", style = MaterialTheme.typography.labelMedium)
                             Text(c.content, style = MaterialTheme.typography.bodyMedium)
