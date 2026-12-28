@@ -34,6 +34,7 @@ async function sendOtpEmail(toEmail, name, otp, purpose = 'register', options = 
   const transporter = createTransporter();
 
   if (!transporter) {
+    console.warn('[URII OTP EMAIL] Email chưa được cấu hình (thiếu EMAIL_USER hoặc EMAIL_APP_PASSWORD).');
     if (options.strict) throw new Error('Email delivery is not configured.');
     return { success: true, simulated: true };
   }
@@ -93,9 +94,8 @@ async function sendOtpEmail(toEmail, name, otp, purpose = 'register', options = 
     console.log('[URII OTP EMAIL] Email đã được gửi thành công. MessageId:', info.messageId);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('OTP email delivery failed.');
-    if (options.strict) throw new Error('Email delivery failed.');
-    return { success: true, error: error.message };
+    console.error('[URII OTP EMAIL] Gửi email thất bại:', error.code || 'SMTP_ERROR', error.message);
+    throw new Error('Không thể gửi email xác thực OTP lúc này.');
   }
 }
 

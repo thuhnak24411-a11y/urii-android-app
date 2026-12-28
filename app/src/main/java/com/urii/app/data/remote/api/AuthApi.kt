@@ -6,6 +6,8 @@ import com.urii.app.data.remote.dto.GoogleLoginRequest
 import com.urii.app.data.remote.dto.LoginRequest
 import com.urii.app.data.remote.dto.LoginResponse
 import com.urii.app.data.remote.dto.MessageResponse
+import com.urii.app.data.remote.dto.MobileOAuthExchangeRequest
+import com.urii.app.data.remote.dto.MobileOAuthExchangeResponse
 import com.urii.app.data.remote.dto.RegisterRequest
 import com.urii.app.data.remote.dto.RegisterResponse
 import com.urii.app.data.remote.dto.ResetPasswordRequest
@@ -25,6 +27,11 @@ interface AuthApi {
 
     @POST("api/auth/google")
     suspend fun googleLogin(@Body request: GoogleLoginRequest): LoginResponse
+
+    @POST("api/auth/oauth/mobile/exchange")
+    suspend fun exchangeMobileOAuthTicket(
+        @Body request: MobileOAuthExchangeRequest
+    ): MobileOAuthExchangeResponse
 
     @POST("api/auth/register")
     suspend fun register(@Body request: RegisterRequest): RegisterResponse

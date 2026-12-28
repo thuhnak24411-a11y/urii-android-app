@@ -10,6 +10,7 @@ import com.urii.app.data.remote.dto.AuthUserDto
 import com.urii.app.data.remote.dto.EmailOnlyRequest
 import com.urii.app.data.remote.dto.GoogleLoginRequest
 import com.urii.app.data.remote.dto.LoginRequest
+import com.urii.app.data.remote.dto.MobileOAuthExchangeRequest
 import com.urii.app.data.remote.dto.RegisterRequest
 import com.urii.app.data.remote.dto.ResetPasswordRequest
 import com.urii.app.data.remote.dto.VerifyOtpRequest
@@ -72,6 +73,29 @@ class AuthRepositoryImpl @Inject constructor(
             socketManager.connect(response.token, user.id)
             user
         }
+
+    override suspend fun exchangeMobileOAuthTicket(ticket: String): ApiResult<SessionUser> =
+        runApiCall {
+            val response = authApi.exchangeMobileOAuthTicket(
+                MobileOAuthExchangeRequest(ticket = ticket.trim())
+            )
+            val jwt = response.token.orEmpty()
+            val dto = response.user
+            if (!response.ok || jwt.isBlank() || dto == null) {
+                throw IllegalStateException(
+                    response.message.ifBlank { "Đăng nhập OAuth không thành công." }
+                )
+            }
+            val user = dto.toSessionUser()
+            sessionStore.saveSession(jwt, user)
+            socketManager.connect(jwt, user.id)
+            user
+        }
+
+    override fun completeOAuthLogin(token: String, user: SessionUser) {
+        sessionStore.saveSession(token, user)
+        socketManager.connect(token, user.id)
+    }
 
     override suspend fun register(
         name: String,

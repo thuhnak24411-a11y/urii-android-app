@@ -74,7 +74,9 @@ fun UriiTopBar(
                 }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
+                    ),
                     color = UriiColors.OnSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -206,17 +208,21 @@ fun UriiProductCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(18.dp),
         color = UriiColors.SurfaceCard,
-        border = BorderStroke(1.dp, UriiColors.OutlineVariant)
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, UriiColors.OutlineVariant.copy(alpha = 0.85f))
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(start = 6.dp, end = 6.dp, top = 6.dp)
                     .aspectRatio(1f)
-                    .background(UriiColors.SurfaceContainer)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFFFF1EE))
             ) {
                 AsyncImage(
                     model = ImageUrlResolver.resolve(product.image),
@@ -233,7 +239,7 @@ fun UriiProductCard(
                         color = UriiColors.Secondary,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(8.dp)
+                            .padding(6.dp)
                     ) {
                         Text(
                             text = "-$pct%",
@@ -246,10 +252,11 @@ fun UriiProductCard(
                 Surface(
                     shape = CircleShape,
                     color = UriiColors.SurfaceCard.copy(alpha = 0.94f),
+                    shadowElevation = 1.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onToggleLike)
                 ) {
@@ -262,12 +269,14 @@ fun UriiProductCard(
                 }
             }
             Column(
-                modifier = Modifier.padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = product.name,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                    ),
                     color = UriiColors.OnSurface,
                     maxLines = 2,
                     minLines = 2,
@@ -296,7 +305,9 @@ fun UriiProductCard(
                     Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
                         Text(
                             text = CurrencyFormatter.formatVnd(product.displayPrice),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
+                            ),
                             color = UriiColors.Primary,
                             maxLines = 1,
                             softWrap = false,
@@ -314,17 +325,17 @@ fun UriiProductCard(
                     }
                     Surface(
                         shape = CircleShape,
-                        color = UriiColors.PrimaryContainer,
+                        color = UriiColors.Primary,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .clickable(onClick = onAddToCart)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.AddShoppingCart,
                             contentDescription = "Thêm vào giỏ",
-                            tint = UriiColors.Primary,
-                            modifier = Modifier.padding(9.dp)
+                            tint = UriiColors.OnPrimary,
+                            modifier = Modifier.padding(8.dp)
                         )
                     }
                 }

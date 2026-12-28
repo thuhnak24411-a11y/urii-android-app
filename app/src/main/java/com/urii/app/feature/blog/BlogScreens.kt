@@ -41,6 +41,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -210,7 +212,7 @@ class BlogViewModel @Inject constructor(
 @Composable
 fun BlogListScreen(
     mode: String = "all", // all | saved | mine
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onNeedAuth: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onOpenCreate: () -> Unit,
@@ -236,39 +238,60 @@ fun BlogListScreen(
             title = when (mode) {
                 "saved" -> "Bài viết đã lưu"
                 "mine" -> "Blog của tôi"
-                else -> "Góc sáng tạo (Blog)"
+                else -> "Cộng đồng DIY"
             },
             onBack = onBack,
             actions = {
-                IconButton(onClick = { if (userId != null) onOpenCreate() else onNeedAuth() }) {
-                    Icon(Icons.Filled.Add, "Viết bài", tint = UriiColors.Primary)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = UriiColors.PrimaryContainer,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .clickable { if (userId != null) onOpenCreate() else onNeedAuth() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Filled.Add, "Viết bài", tint = UriiColors.Primary, modifier = Modifier.size(16.dp))
+                        Text("Viết bài", style = MaterialTheme.typography.labelMedium, color = UriiColors.Primary)
+                    }
                 }
             }
         )
         when {
-            state.loading -> UriiLoadingView()
+            state.loading -> UriiLoadingView(message = "Đang tải bài viết cộng đồng...")
             state.error != null -> UriiErrorView(state.error!!, viewModel::loadList)
             list.isEmpty() -> UriiEmptyView("Chưa có bài viết nào.")
-            else -> LazyColumn(contentPadding = PaddingValues(UriiSpacing.PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            else -> LazyColumn(contentPadding = PaddingValues(UriiSpacing.PageMargin), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(list, key = { it.id }) { blog ->
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(20.dp),
                         color = UriiColors.SurfaceCard,
-                        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenDetail(blog.slug) }
+                        shadowElevation = 1.dp,
+                        border = BorderStroke(1.dp, UriiColors.OutlineVariant.copy(alpha = 0.85f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { onOpenDetail(blog.slug) }
                     ) {
-                        Column {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             AsyncImage(
                                 model = ImageUrlResolver.resolve(blog.image ?: blog.thumbnail),
                                 contentDescription = blog.title,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().height(160.dp).background(UriiColors.SurfaceContainer)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(164.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFFFFF1EE))
                             )
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                blog.category?.let { UriiStatusBadge(it, UriiColors.Cream, UriiColors.OnCream) }
+                            Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                blog.category?.let { UriiStatusBadge(it, Color(0xFFFDF3D7), Color(0xFF7A4B00)) }
                                 Text(blog.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(blog.excerpt.orEmpty(), style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("${blog.author ?: "Urii"} • ${blog.date.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                Text("${blog.author ?: "Urii"} • ${blog.date.orEmpty()}", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
                             }
                         }
                     }

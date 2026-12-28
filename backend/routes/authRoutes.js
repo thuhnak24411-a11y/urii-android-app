@@ -21,5 +21,6 @@ router.patch('/me', authenticate, authController.updateMe);
 router.put('/me', authenticate, authController.updateMe);
 router.get('/oauth/:provider', authController.oauthStart);
 router.get('/oauth/:provider/callback', authController.oauthCallback);
+router.post('/oauth/mobile/exchange', authController.exchangeMobileOAuthTicket);
 
 module.exports = router;

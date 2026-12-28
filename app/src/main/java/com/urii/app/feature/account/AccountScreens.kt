@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.ConfirmationNumber
@@ -114,6 +115,7 @@ import javax.inject.Inject
 @Composable
 fun AccountHubScreen(
     user: SessionUser?,
+    onOpenOrders: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenAddressBook: () -> Unit,
     onOpenFavorites: () -> Unit,
@@ -133,31 +135,52 @@ fun AccountHubScreen(
         UriiTopBar("Tài khoản")
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(shape = MaterialTheme.shapes.large, color = UriiColors.Cream, modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
-                    modifier = Modifier.padding(UriiSpacing.Lg),
+                    modifier = Modifier
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(Color(0xFFFFF4F0), Color(0xFFFCE2E6))
+                            )
+                        )
+                        .padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    AsyncImage(
-                        model = ImageUrlResolver.resolve(user?.avatar),
-                        contentDescription = user?.name,
-                        error = painterResource(R.drawable.img_avatar_default),
-                        placeholder = painterResource(R.drawable.img_avatar_default),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(56.dp).clip(CircleShape).background(UriiColors.SurfaceCard)
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(user?.name ?: "Thành viên Urii", style = MaterialTheme.typography.titleLarge, color = UriiColors.OnCream)
-                        Text(user?.email.orEmpty(), style = MaterialTheme.typography.bodySmall, color = UriiColors.OnCream.copy(alpha = 0.8f))
+                    Surface(
+                        shape = CircleShape,
+                        color = UriiColors.SurfaceCard,
+                        border = BorderStroke(2.dp, UriiColors.SurfaceCard),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.size(62.dp)
+                    ) {
+                        AsyncImage(
+                            model = ImageUrlResolver.resolve(user?.avatar),
+                            contentDescription = user?.name,
+                            error = painterResource(R.drawable.img_avatar_default),
+                            placeholder = painterResource(R.drawable.img_avatar_default),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(user?.name ?: "Thành viên Urii", style = MaterialTheme.typography.titleLarge, color = Color(0xFF410000))
+                        Text(user?.email.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Color(0xFF5A3B3B))
                     }
                 }
             }
 
             MenuCard(
+                iconBg = Color(0xFFFCE8EA),
+                iconTint = UriiColors.Primary,
                 items = listOf(
+                    Triple("Đơn hàng của tôi", Icons.AutoMirrored.Filled.ReceiptLong, onOpenOrders),
                     Triple("Hồ sơ cá nhân", Icons.Filled.Person, onOpenProfile),
                     Triple("Sổ địa chỉ (cục bộ + đồng bộ)", Icons.Filled.LocationOn, onOpenAddressBook),
                     Triple("Voucher của tôi", Icons.Filled.ConfirmationNumber, onOpenVouchers),
@@ -165,6 +188,8 @@ fun AccountHubScreen(
                 )
             )
             MenuCard(
+                iconBg = Color(0xFFFDF3D7),
+                iconTint = Color(0xFF7A4B00),
                 items = listOf(
                     Triple("Sản phẩm yêu thích", Icons.Filled.Favorite, onOpenFavorites),
                     Triple("Map đã lưu", Icons.Filled.Bookmark, onOpenSavedMaps),
@@ -173,6 +198,8 @@ fun AccountHubScreen(
                 )
             )
             MenuCard(
+                iconBg = Color(0xFFEFEAFD),
+                iconTint = Color(0xFF4A3B7A),
                 items = listOf(
                     Triple("Blog của tôi", Icons.AutoMirrored.Filled.MenuBook, onOpenMyBlogs),
                     Triple("Bài viết đã lưu", Icons.Filled.Bookmark, onOpenSavedBlogs),
@@ -180,6 +207,8 @@ fun AccountHubScreen(
                 )
             )
             MenuCard(
+                iconBg = Color(0xFFE5F1FD),
+                iconTint = Color(0xFF1E5082),
                 items = listOf(
                     Triple("Trung tâm hỗ trợ & Chat AI", Icons.Filled.Forum, onOpenSupport),
                     Triple("Giới thiệu & Chính sách", Icons.Filled.Info, onOpenAbout)
@@ -187,17 +216,20 @@ fun AccountHubScreen(
             )
 
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = UriiColors.ErrorContainer,
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onLogout)
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+                color = Color(0xFFFCE8EA),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                    .clickable(onClick = onLogout)
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Logout, null, tint = UriiColors.OnErrorContainer)
-                    Text("  Đăng xuất", style = MaterialTheme.typography.labelLarge, color = UriiColors.OnErrorContainer)
+                    Icon(Icons.AutoMirrored.Filled.Logout, null, tint = UriiColors.Primary, modifier = Modifier.size(20.dp))
+                    Text("  Đăng xuất", style = MaterialTheme.typography.labelLarge, color = UriiColors.Primary)
                 }
             }
         }
@@ -205,25 +237,41 @@ fun AccountHubScreen(
 }
 
 @Composable
-private fun MenuCard(items: List<Triple<String, ImageVector, () -> Unit>>) {
+private fun MenuCard(
+    iconBg: Color,
+    iconTint: Color,
+    items: List<Triple<String, ImageVector, () -> Unit>>
+) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         color = UriiColors.SurfaceCard,
-        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, UriiColors.OutlineVariant.copy(alpha = 0.85f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
             items.forEachIndexed { idx, (label, icon, action) ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = action).padding(horizontal = 14.dp, vertical = 14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = action)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(icon, null, tint = UriiColors.Primary, modifier = Modifier.size(20.dp))
+                    Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                        color = iconBg,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Icon(icon, null, tint = iconTint, modifier = Modifier.size(19.dp))
+                        }
+                    }
                     Text(label, style = MaterialTheme.typography.bodyMedium, color = UriiColors.OnSurface, modifier = Modifier.weight(1f))
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = UriiColors.OnSurfaceVariant)
                 }
-                if (idx < items.lastIndex) HorizontalDivider(color = UriiColors.OutlineVariant, modifier = Modifier.padding(horizontal = 14.dp))
+                if (idx < items.lastIndex) HorizontalDivider(color = UriiColors.OutlineVariant.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = 14.dp))
             }
         }
     }

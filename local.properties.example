@@ -1,12 +1,17 @@
-# Copy the desired entries into local.properties (never commit local.properties)
-# Android Emulator connecting to backend on host machine port 3002:
-URII_DEBUG_API_BASE_URL=http://10.0.2.2:3002/
-# Physical device on same Wi-Fi (example):
-# URII_DEBUG_API_BASE_URL=http://192.168.1.10:3002/
+# Copy the desired entries into local.properties (never commit local.properties).
+# Android Studio automatically populates sdk.dir for each machine.
 
-# Staging / Production HTTPS endpoints:
-# URII_STAGING_API_BASE_URL=https://staging-api.your-domain.com/
-# URII_RELEASE_API_BASE_URL=https://api.your-domain.com/
+# By default, debug/staging/release ALL point to the shared Railway HTTPS backend
+# so any teammate can clone the repo and run immediately without a local backend.
+URII_DEBUG_API_BASE_URL=https://urii-android-app-production.up.railway.app/
+URII_STAGING_API_BASE_URL=https://urii-android-app-production.up.railway.app/
+URII_RELEASE_API_BASE_URL=https://urii-android-app-production.up.railway.app/
 
-# Google Sign-In Web Client ID (from Google Cloud Console; do NOT hardcode in code):
+# Optional overrides if you are running a local Node.js backend on port 3002:
+# Android Emulator:
+# URII_DEBUG_API_BASE_URL=http://10.0.2.2:3002/
+# Physical device on same Wi-Fi:
+# URII_DEBUG_API_BASE_URL=http://<YOUR_PC_LAN_IP>:3002/
+
+# Optional: Google OAuth Web Client ID (public, from Google Cloud Console; never commit secrets):
 # URII_GOOGLE_WEB_CLIENT_ID=your-web-client-id.apps.googleusercontent.com

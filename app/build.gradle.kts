@@ -32,9 +32,10 @@ fun normalizeBaseUrl(raw: String): String {
     return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
 }
 
-val debugApiBaseUrl = normalizeBaseUrl(configProp("URII_DEBUG_API_BASE_URL", "http://10.0.2.2:3002/"))
-val stagingApiBaseUrl = normalizeBaseUrl(configProp("URII_STAGING_API_BASE_URL", "https://urii-android-app-production.up.railway.app/"))
-val releaseApiBaseUrl = normalizeBaseUrl(configProp("URII_RELEASE_API_BASE_URL", "https://urii-android-app-production.up.railway.app/"))
+val defaultProductionApiUrl = "https://urii-android-app-production.up.railway.app/"
+val debugApiBaseUrl = normalizeBaseUrl(configProp("URII_DEBUG_API_BASE_URL", defaultProductionApiUrl))
+val stagingApiBaseUrl = normalizeBaseUrl(configProp("URII_STAGING_API_BASE_URL", defaultProductionApiUrl))
+val releaseApiBaseUrl = normalizeBaseUrl(configProp("URII_RELEASE_API_BASE_URL", defaultProductionApiUrl))
 val googleWebClientId = configProp("URII_GOOGLE_WEB_CLIENT_ID", "")
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -67,7 +68,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", asBuildConfigString(googleWebClientId))
-        buildConfigField("Boolean", "ENABLE_FACEBOOK_LOGIN", "false")
+        buildConfigField("Boolean", "ENABLE_FACEBOOK_LOGIN", "true")
         buildConfigField("Boolean", "ENABLE_MOMO_PAYMENT", "false")
     }
 

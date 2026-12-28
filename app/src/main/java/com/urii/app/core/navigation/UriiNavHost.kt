@@ -1,20 +1,27 @@
 package com.urii.app.core.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -31,13 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.urii.app.core.designsystem.NunitoRoundedFontFamily
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -47,7 +56,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.urii.app.core.designsystem.NunitoRoundedFontFamily
 import com.urii.app.core.designsystem.UriiColors
+import com.urii.app.core.designsystem.UriiTheme
 import com.urii.app.feature.account.AboutPoliciesScreen
 import com.urii.app.feature.account.AccountHubScreen
 import com.urii.app.feature.account.AddressBookScreen
@@ -56,6 +67,7 @@ import com.urii.app.feature.account.NotificationsScreen
 import com.urii.app.feature.account.ProfileEditScreen
 import com.urii.app.feature.account.VouchersScreen
 import com.urii.app.feature.auth.ForgotPasswordScreen
+import com.urii.app.feature.auth.GoogleCredentialHelper
 import com.urii.app.feature.auth.GuestAuthBottomSheet
 import com.urii.app.feature.auth.LoginScreen
 import com.urii.app.feature.auth.OtpScreen
@@ -71,6 +83,7 @@ import com.urii.app.feature.commerce.CheckoutScreen
 import com.urii.app.feature.commerce.OrderDetailScreen
 import com.urii.app.feature.commerce.OrdersScreen
 import com.urii.app.feature.commerce.VietQrPaymentScreen
+import com.urii.app.feature.create.CreateHubScreen
 import com.urii.app.feature.customorder.CustomOrderDetailScreen
 import com.urii.app.feature.customorder.CustomOrderFormScreen
 import com.urii.app.feature.customorder.CustomOrderHistoryScreen
@@ -88,6 +101,7 @@ fun UriiNavHost(
     sessionViewModel: SessionViewModel = hiltViewModel()
 ) {
     val navController = rememberNavController()
+    val context = LocalContext.current
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val currentUser by sessionViewModel.currentUser.collectAsStateWithLifecycle()
@@ -101,9 +115,21 @@ fun UriiNavHost(
     }
     val requireAuth: () -> Unit = { showGuestAuthSheet = true }
 
-    val showBottomBar = BottomNavTab.entries.any { tab ->
-        currentDestination?.hasRoute(tab.route::class) == true
+    val selectedTab: BottomNavTab? = when {
+        currentDestination?.hasRoute<UriiRoute.Home>() == true -> BottomNavTab.HOME
+        currentDestination?.hasRoute<UriiRoute.Products>() == true -> {
+            val isFavorites = runCatching { backStackEntry?.toRoute<UriiRoute.Products>()?.favoritesOnly }.getOrNull() == true
+            if (isFavorites) null else BottomNavTab.SHOP
+        }
+        currentDestination?.hasRoute<UriiRoute.Create>() == true -> BottomNavTab.CREATE
+        currentDestination?.hasRoute<UriiRoute.BlogList>() == true -> {
+            val mode = runCatching { backStackEntry?.toRoute<UriiRoute.BlogList>()?.mode }.getOrNull() ?: "all"
+            if (mode == "all") BottomNavTab.COMMUNITY else null
+        }
+        currentDestination?.hasRoute<UriiRoute.Account>() == true -> BottomNavTab.ACCOUNT
+        else -> null
     }
+    val showBottomBar = selectedTab != null
 
     LaunchedEffect(rejectedCode) {
         if (rejectedCode == "ACCOUNT_LOCKED" || rejectedCode == "SESSION_REVOKED") {
@@ -132,81 +158,20 @@ fun UriiNavHost(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
-                Surface(
-                    color = UriiColors.SurfaceCard,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.navigationBarsPadding()) {
-                        HorizontalDivider(thickness = 1.dp, color = UriiColors.OutlineVariant)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(64.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            BottomNavTab.entries.forEach { tab ->
-                                val selected = currentDestination?.hasRoute(tab.route::class) == true
-                                val label = stringResource(tab.labelRes)
-                                val interactionSource = remember { MutableInteractionSource() }
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable(
-                                            interactionSource = interactionSource,
-                                            indication = null
-                                        ) {
-                                            if (tab.requiresAuth && currentUser == null) {
-                                                showGuestAuthSheet = true
-                                            } else {
-                                                navController.navigate(tab.route) {
-                                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                        }
-                                        .padding(vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(50.dp)
-                                            .height(28.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(
-                                                if (selected) UriiColors.PrimaryContainer else androidx.compose.ui.graphics.Color.Transparent
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = label,
-                                            tint = if (selected) UriiColors.Primary else UriiColors.OnSurfaceVariant,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = label,
-                                        fontFamily = NunitoRoundedFontFamily,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 10.sp,
-                                        lineHeight = 13.sp,
-                                        letterSpacing = (-0.1).sp,
-                                        color = if (selected) UriiColors.Primary else UriiColors.OnSurfaceVariant,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
+                UriiFloatingBottomBar(
+                    selectedTab = selectedTab,
+                    onTabSelected = { tab ->
+                        if (tab.requiresAuth && currentUser == null) {
+                            showGuestAuthSheet = true
+                        } else {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
                             }
                         }
                     }
-                }
+                )
             }
         }
     ) { innerPadding ->
@@ -311,6 +276,22 @@ fun UriiNavHost(
                     onShowMessage = showMessage
                 )
             }
+            composable<UriiRoute.Create> {
+                CreateHubScreen(
+                    onOpenSampleMaps = { navController.navigate(UriiRoute.Maps()) },
+                    onOpenCreateMap = { navController.navigate(UriiRoute.CreateMap) },
+                    onOpenCustomOrder = {
+                        if (currentUser != null) navController.navigate(UriiRoute.CustomOrderForm) else requireAuth()
+                    },
+                    onOpenPixelStudio = { navController.navigate(UriiRoute.PixelStudio) },
+                    onOpenSavedMaps = {
+                        if (currentUser != null) navController.navigate(UriiRoute.Maps(savedOnly = true)) else requireAuth()
+                    },
+                    onOpenCustomOrderHistory = {
+                        if (currentUser != null) navController.navigate(UriiRoute.CustomOrderHistory) else requireAuth()
+                    }
+                )
+            }
             composable<UriiRoute.ProductDetail> { entry ->
                 val args = entry.toRoute<UriiRoute.ProductDetail>()
                 ProductDetailScreen(
@@ -354,7 +335,10 @@ fun UriiNavHost(
                 )
             }
             composable<UriiRoute.Orders> {
-                OrdersScreen(onOpenOrderDetail = { slug -> navController.navigate(UriiRoute.OrderDetail(slug)) })
+                OrdersScreen(
+                    onOpenOrderDetail = { slug -> navController.navigate(UriiRoute.OrderDetail(slug)) },
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable<UriiRoute.OrderDetail> { entry ->
                 val args = entry.toRoute<UriiRoute.OrderDetail>()
@@ -370,7 +354,7 @@ fun UriiNavHost(
                 val args = entry.toRoute<UriiRoute.Maps>()
                 SampleMapsScreen(
                     savedOnly = args.savedOnly,
-                    onBack = if (args.savedOnly) ({ navController.popBackStack() }) else null,
+                    onBack = { navController.popBackStack() },
                     onNeedAuth = requireAuth,
                     onOpenMapDetail = { id -> navController.navigate(UriiRoute.MapDetail(id)) },
                     onOpenCreateMap = { navController.navigate(UriiRoute.CreateMap) },
@@ -417,7 +401,7 @@ fun UriiNavHost(
                 val args = entry.toRoute<UriiRoute.BlogList>()
                 BlogListScreen(
                     mode = args.mode,
-                    onBack = { navController.popBackStack() },
+                    onBack = if (args.mode == "all") null else ({ navController.popBackStack() }),
                     onNeedAuth = requireAuth,
                     onOpenDetail = { slug -> navController.navigate(UriiRoute.BlogDetail(slug)) },
                     onOpenCreate = { navController.navigate(UriiRoute.BlogCreate) },
@@ -439,6 +423,7 @@ fun UriiNavHost(
             composable<UriiRoute.Account> {
                 AccountHubScreen(
                     user = currentUser,
+                    onOpenOrders = { navController.navigate(UriiRoute.Orders) },
                     onOpenProfile = { navController.navigate(UriiRoute.ProfileEdit) },
                     onOpenAddressBook = { navController.navigate(UriiRoute.AddressBook) },
                     onOpenFavorites = { navController.navigate(UriiRoute.Products(favoritesOnly = true)) },
@@ -453,6 +438,7 @@ fun UriiNavHost(
                     onOpenAbout = { navController.navigate(UriiRoute.About) },
                     onOpenPixelStudio = { navController.navigate(UriiRoute.PixelStudio) },
                     onLogout = {
+                        GoogleCredentialHelper.signOutForAccountSwitch(context, currentUser?.email)
                         sessionViewModel.logout()
                         navController.navigate(UriiRoute.Welcome) { popUpTo(0) { inclusive = true } }
                     }
@@ -482,6 +468,146 @@ fun UriiNavHost(
             composable<UriiRoute.PixelStudio> {
                 PixelStudioScreen(onBack = { navController.popBackStack() }, onShowMessage = showMessage)
             }
+        }
+    }
+}
+
+/**
+ * Adaptive Floating Capsule Bottom Navigation Bar:
+ * - Unselected tabs collapse to icon-only (24dp, >=48x48dp touch target) to prevent truncation.
+ * - Selected tab smoothly expands (220ms) into a soft blush rounded pill showing icon + full label.
+ */
+@Composable
+fun UriiFloatingBottomBar(
+    selectedTab: BottomNavTab,
+    onTabSelected: (BottomNavTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(33.dp),
+            color = UriiColors.SurfaceCard,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            border = BorderStroke(0.5.dp, UriiColors.OutlineVariant.copy(alpha = 0.5f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(66.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                BottomNavTab.entries.forEach { tab ->
+                    val isSelected = tab == selectedTab
+                    val label = stringResource(tab.labelRes)
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) UriiColors.PrimaryContainer else Color.Transparent,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "navPillBg"
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) UriiColors.Primary else UriiColors.OnSurfaceVariant,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "navPillContent"
+                    )
+                    val interactionSource = remember { MutableInteractionSource() }
+
+                    Box(
+                        modifier = Modifier
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(containerColor)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onTabSelected(tab) }
+                            )
+                            .then(
+                                if (isSelected) {
+                                    Modifier.padding(start = 10.dp, end = 12.dp)
+                                } else {
+                                    Modifier.size(width = 48.dp, height = 50.dp)
+                                }
+                            )
+                            .animateContentSize(
+                                animationSpec = tween(durationMillis = 220)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = label,
+                                tint = contentColor,
+                                modifier = Modifier.size(23.dp)
+                            )
+                            AnimatedVisibility(
+                                visible = isSelected,
+                                enter = fadeIn(tween(180)) + expandHorizontally(tween(220)),
+                                exit = fadeOut(tween(120)) + shrinkHorizontally(tween(180))
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontFamily = NunitoRoundedFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    lineHeight = 15.sp,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Adaptive Nav - Home (360dp)", widthDp = 360)
+@Composable
+private fun UriiFloatingBottomBarSmallPreview() {
+    var active by remember { mutableStateOf(BottomNavTab.HOME) }
+    UriiTheme {
+        Box(modifier = Modifier.background(UriiColors.Surface)) {
+            UriiFloatingBottomBar(selectedTab = active, onTabSelected = { active = it })
+        }
+    }
+}
+
+@Preview(name = "Adaptive Nav - Create (412dp)", widthDp = 412)
+@Composable
+private fun UriiFloatingBottomBarCreatePreview() {
+    var active by remember { mutableStateOf(BottomNavTab.CREATE) }
+    UriiTheme {
+        Box(modifier = Modifier.background(UriiColors.Surface)) {
+            UriiFloatingBottomBar(selectedTab = active, onTabSelected = { active = it })
+        }
+    }
+}
+
+@Preview(name = "Adaptive Nav - Community (360dp, 1.25x font)", widthDp = 360, fontScale = 1.25f)
+@Composable
+private fun UriiFloatingBottomBarCommunityPreview() {
+    var active by remember { mutableStateOf(BottomNavTab.COMMUNITY) }
+    UriiTheme {
+        Box(modifier = Modifier.background(UriiColors.Surface)) {
+            UriiFloatingBottomBar(selectedTab = active, onTabSelected = { active = it })
         }
     }
 }

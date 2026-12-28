@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -128,6 +129,7 @@ class OrdersViewModel @Inject constructor(private val repo: UriiRepository) : Vi
 @Composable
 fun OrdersScreen(
     onOpenOrderDetail: (String) -> Unit,
+    onBack: (() -> Unit)? = null,
     viewModel: OrdersViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -142,30 +144,33 @@ fun OrdersScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
-        UriiTopBar("Đơn hàng của tôi")
+        UriiTopBar("Đơn hàng của tôi", onBack = onBack)
         LazyRow(
-            contentPadding = PaddingValues(horizontal = UriiSpacing.PageMargin, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = UriiSpacing.PageMargin, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(ORDER_TABS) { (id, label) ->
+                val isSelected = state.selectedTab == id
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (state.selectedTab == id) UriiColors.Primary else UriiColors.SurfaceCard,
-                    border = if (state.selectedTab == id) null else BorderStroke(1.dp, UriiColors.OutlineVariant),
+                    color = if (isSelected) UriiColors.Primary else UriiColors.SurfaceCard,
+                    border = if (isSelected) null else BorderStroke(1.dp, UriiColors.OutlineVariant),
                     modifier = Modifier.clickable { viewModel.selectTab(id) }
                 ) {
                     Text(
                         label,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (state.selectedTab == id) UriiColors.OnPrimary else UriiColors.OnSurface,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        color = if (isSelected) UriiColors.OnPrimary else UriiColors.OnSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
             }
         }
 
         when {
-            state.loading -> UriiLoadingView()
+            state.loading -> UriiLoadingView(message = "Đang tải đơn hàng...")
             state.error != null -> UriiErrorView(state.error!!, viewModel::load)
             filtered.isEmpty() -> UriiEmptyView("Chưa có đơn hàng nào ở trạng thái này.")
             else -> LazyColumn(
@@ -174,34 +179,37 @@ fun OrdersScreen(
             ) {
                 itemsIndexed(filtered, key = { idx, it -> it.id.ifBlank { it.mongoId ?: "order_$idx" } }) { _, order ->
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(20.dp),
                         color = UriiColors.SurfaceCard,
-                        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                        shadowElevation = 1.dp,
+                        border = BorderStroke(1.dp, UriiColors.OutlineVariant.copy(alpha = 0.85f)),
                         modifier = Modifier.fillMaxWidth().clickable { onOpenOrderDetail(order.routeSlug) }
                     ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(order.id, style = UriiMonoStyle, color = UriiColors.OnSurface)
                                 UriiStatusBadge(orderStatusLabel(order.statusId, order.status))
                             }
                             val firstItem = order.items.firstOrNull()
                             if (firstItem != null) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     AsyncImage(
                                         model = ImageUrlResolver.resolve(firstItem.image),
                                         contentDescription = firstItem.name,
                                         contentScale = ContentScale.Crop,
                                         error = painterResource(R.drawable.urii_logo_mark),
-                                        modifier = Modifier.size(52.dp).background(UriiColors.SurfaceContainer, MaterialTheme.shapes.small)
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .background(Color(0xFFFFF1EE), RoundedCornerShape(12.dp))
                                     )
-                                    Column(Modifier.weight(1f)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(firstItem.name.ifBlank { firstItem.productId }, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("${order.items.sumOf { it.quantity }} sản phẩm • ${order.date.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
                                     }
                                 }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(if (order.payment?.methodId == "bank_transfer") "VietQR" else "COD", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (order.payment?.methodId == "bank_transfer") "VietQR" else "COD", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
                                 Text(CurrencyFormatter.formatVnd(order.displayTotal), style = MaterialTheme.typography.titleMedium, color = UriiColors.Primary)
                             }
                         }

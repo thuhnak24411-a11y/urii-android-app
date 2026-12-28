@@ -20,6 +20,8 @@ interface AuthRepository {
 
     suspend fun login(email: String, password: String): ApiResult<SessionUser>
     suspend fun loginWithGoogle(googleToken: String): ApiResult<SessionUser>
+    suspend fun exchangeMobileOAuthTicket(ticket: String): ApiResult<SessionUser>
+    fun completeOAuthLogin(token: String, user: SessionUser)
     suspend fun register(name: String, email: String, password: String): ApiResult<RegisterResult>
     suspend fun verifyOtp(email: String, otp: String): ApiResult<String>
     suspend fun resendOtp(email: String): ApiResult<String>

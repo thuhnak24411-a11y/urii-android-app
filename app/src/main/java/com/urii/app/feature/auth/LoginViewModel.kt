@@ -3,6 +3,7 @@ package com.urii.app.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.urii.app.core.common.ApiResult
+import com.urii.app.core.datastore.SessionUser
 import com.urii.app.domain.repository.AuthRepository
 import com.urii.app.domain.validation.AuthValidators
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,9 +22,14 @@ data class LoginUiState(
     val passwordError: String? = null,
     val isLoading: Boolean = false,
     val isGoogleLoading: Boolean = false,
+    val awaitingBrowserGoogleAuth: Boolean = false,
+    val isFacebookLoading: Boolean = false,
+    val showFacebookDialog: Boolean = false,
     val errorMessage: String? = null,
+    val socialErrorMessage: String? = null,
     val infoMessage: String? = null,
-    val loginSuccess: Boolean = false
+    val loginSuccess: Boolean = false,
+    val loggedInGoogleEmail: String? = null
 )
 
 @HiltViewModel
@@ -59,11 +65,11 @@ class LoginViewModel @Inject constructor(
     }
 
     fun onEmailChange(value: String) {
-        _uiState.update { it.copy(email = value, emailError = null, errorMessage = null) }
+        _uiState.update { it.copy(email = value, emailError = null, errorMessage = null, socialErrorMessage = null) }
     }
 
     fun onPasswordChange(value: String) {
-        _uiState.update { it.copy(password = value, passwordError = null, errorMessage = null) }
+        _uiState.update { it.copy(password = value, passwordError = null, errorMessage = null, socialErrorMessage = null) }
     }
 
     fun togglePasswordVisibility() {
@@ -80,7 +86,14 @@ class LoginViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    errorMessage = null,
+                    socialErrorMessage = null,
+                    infoMessage = null
+                )
+            }
             when (val result = authRepository.login(state.email, state.password)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, loginSuccess = true)
@@ -93,7 +106,14 @@ class LoginViewModel @Inject constructor(
     }
 
     fun onGoogleStart() {
-        _uiState.update { it.copy(isGoogleLoading = true, errorMessage = null, infoMessage = null) }
+        _uiState.update {
+            it.copy(
+                isGoogleLoading = true,
+                errorMessage = null,
+                socialErrorMessage = null,
+                infoMessage = null
+            )
+        }
     }
 
     fun onGoogleCancelled() {
@@ -102,19 +122,129 @@ class LoginViewModel @Inject constructor(
 
     fun submitGoogleToken(accessToken: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isGoogleLoading = true, errorMessage = null, infoMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isGoogleLoading = true,
+                    errorMessage = null,
+                    socialErrorMessage = null,
+                    infoMessage = null
+                )
+            }
             when (val result = authRepository.loginWithGoogle(accessToken)) {
                 is ApiResult.Success -> _uiState.update {
-                    it.copy(isGoogleLoading = false, loginSuccess = true)
+                    it.copy(
+                        isGoogleLoading = false,
+                        loginSuccess = true,
+                        loggedInGoogleEmail = result.data.email
+                    )
                 }
                 is ApiResult.Error -> {
-                    _uiState.update { it.copy(isGoogleLoading = false, errorMessage = result.message) }
+                    _uiState.update {
+                        it.copy(isGoogleLoading = false, socialErrorMessage = result.message)
+                    }
                 }
             }
         }
     }
 
     fun onGoogleError(message: String) {
-        _uiState.update { it.copy(isGoogleLoading = false, errorMessage = message) }
+        _uiState.update {
+            it.copy(
+                isGoogleLoading = false,
+                awaitingBrowserGoogleAuth = false,
+                socialErrorMessage = message
+            )
+        }
+    }
+
+    fun onGoogleBrowserLaunched() {
+        _uiState.update {
+            it.copy(
+                isGoogleLoading = true,
+                awaitingBrowserGoogleAuth = true,
+                socialErrorMessage = null
+            )
+        }
+    }
+
+    fun onGoogleBrowserResumedWithoutTicket() {
+        _uiState.update {
+            if (it.awaitingBrowserGoogleAuth) {
+                it.copy(isGoogleLoading = false, awaitingBrowserGoogleAuth = false)
+            } else {
+                it
+            }
+        }
+    }
+
+    fun exchangeMobileOAuthTicket(provider: String, ticket: String) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isGoogleLoading = provider != "facebook",
+                    isFacebookLoading = provider == "facebook",
+                    awaitingBrowserGoogleAuth = false,
+                    errorMessage = null,
+                    socialErrorMessage = null,
+                    infoMessage = null
+                )
+            }
+            when (val result = authRepository.exchangeMobileOAuthTicket(ticket)) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(
+                        isGoogleLoading = false,
+                        isFacebookLoading = false,
+                        loginSuccess = true,
+                        loggedInGoogleEmail = if (provider == "google") result.data.email else it.loggedInGoogleEmail
+                    )
+                }
+                is ApiResult.Error -> _uiState.update {
+                    it.copy(
+                        isGoogleLoading = false,
+                        isFacebookLoading = false,
+                        socialErrorMessage = result.message
+                    )
+                }
+            }
+        }
+    }
+
+    fun onFacebookStart() {
+        _uiState.update {
+            it.copy(
+                isFacebookLoading = true,
+                showFacebookDialog = true,
+                errorMessage = null,
+                socialErrorMessage = null,
+                infoMessage = null
+            )
+        }
+    }
+
+    fun onFacebookDismiss() {
+        _uiState.update {
+            it.copy(isFacebookLoading = false, showFacebookDialog = false)
+        }
+    }
+
+    fun onFacebookSuccess(token: String, user: SessionUser) {
+        authRepository.completeOAuthLogin(token, user)
+        _uiState.update {
+            it.copy(
+                isFacebookLoading = false,
+                showFacebookDialog = false,
+                loginSuccess = true
+            )
+        }
+    }
+
+    fun onFacebookError(message: String) {
+        _uiState.update {
+            it.copy(
+                isFacebookLoading = false,
+                showFacebookDialog = false,
+                socialErrorMessage = message
+            )
+        }
     }
 }

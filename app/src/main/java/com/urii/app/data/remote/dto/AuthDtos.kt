@@ -42,6 +42,20 @@ data class GoogleLoginRequest(
 )
 
 @Serializable
+data class MobileOAuthExchangeRequest(
+    val ticket: String
+)
+
+@Serializable
+data class MobileOAuthExchangeResponse(
+    val ok: Boolean = false,
+    val provider: String = "",
+    val message: String = "",
+    val token: String? = null,
+    val user: AuthUserDto? = null
+)
+
+@Serializable
 data class RegisterRequest(
     val name: String,
     val email: String,

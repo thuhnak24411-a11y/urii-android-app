@@ -79,7 +79,7 @@ function getProviderConfig(provider) {
   };
 }
 
-function buildAuthorizationUrl(provider, state) {
+function buildAuthorizationUrl(provider, state, options = {}) {
   const config = getProviderConfig(provider);
   const authorizationUrl = new URL(config.authorizationEndpoint);
   authorizationUrl.search = new URLSearchParams({
@@ -89,7 +89,12 @@ function buildAuthorizationUrl(provider, state) {
     scope: config.scope,
     state
   });
-  if (provider === 'google') authorizationUrl.searchParams.set('access_type', 'online');
+  if (provider === 'google') {
+    authorizationUrl.searchParams.set('access_type', 'online');
+    if (options.selectAccount) {
+      authorizationUrl.searchParams.set('prompt', 'select_account');
+    }
+  }
   return authorizationUrl.toString();
 }
 

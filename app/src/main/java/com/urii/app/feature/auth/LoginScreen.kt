@@ -2,10 +2,13 @@ package com.urii.app.feature.auth
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,36 +28,38 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.urii.app.R
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiSpacing
+import com.urii.app.core.designsystem.UriiTheme
 import com.urii.app.core.network.NetworkConfig
-import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
@@ -65,10 +69,19 @@ fun LoginScreen(
     onNavigateForgotPassword: () -> Unit,
     prefillEmail: String? = null,
     noticeMessage: String? = null,
-    viewModel: LoginViewModel = hiltViewModel()
+    viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pendingOAuthEvent by MobileOAuthBus.pendingEvent.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val launchBrowserFallback: () -> Unit = {
+        val launched = GoogleCredentialHelper.launchGoogleBrowserOAuth(context, selectAccount = true)
+        if (launched) {
+            viewModel.onGoogleBrowserLaunched()
+        } else {
+            viewModel.onGoogleError("Không tìm thấy trình duyệt để mở trang đăng nhập Google.")
+        }
+    }
     val googleAuthLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { activityResult ->
@@ -78,9 +91,22 @@ fun LoginScreen(
             data = activityResult.data
         )) {
             is GoogleSignInOutcome.Success -> viewModel.submitGoogleToken(outcome.accessToken)
+            GoogleSignInOutcome.FallbackToBrowser -> launchBrowserFallback()
             GoogleSignInOutcome.Cancelled -> viewModel.onGoogleCancelled()
             is GoogleSignInOutcome.Error -> viewModel.onGoogleError(outcome.message)
             is GoogleSignInOutcome.ResolutionRequired -> Unit
+        }
+    }
+
+    LaunchedEffect(pendingOAuthEvent) {
+        val event = pendingOAuthEvent ?: return@LaunchedEffect
+        MobileOAuthBus.consume()
+        viewModel.exchangeMobileOAuthTicket(event.provider, event.ticket)
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (pendingOAuthEvent == null) {
+            viewModel.onGoogleBrowserResumedWithoutTicket()
         }
     }
 
@@ -91,8 +117,24 @@ fun LoginScreen(
     }
 
     LaunchedEffect(state.loginSuccess) {
-        if (state.loginSuccess) onLoginSuccess()
+        if (state.loginSuccess) {
+            state.loggedInGoogleEmail?.let { email ->
+                GoogleCredentialHelper.markGoogleAccountUsed(context, email)
+            }
+            onLoginSuccess()
+        }
     }
+
+    if (state.showFacebookDialog) {
+        FacebookOAuthDialog(
+            forceAccountPicker = GoogleCredentialHelper.shouldForceFacebookAccountPicker(context),
+            onSuccess = viewModel::onFacebookSuccess,
+            onError = viewModel::onFacebookError,
+            onDismiss = viewModel::onFacebookDismiss
+        )
+    }
+
+    val anySocialBusy = state.isLoading || state.isGoogleLoading || state.isFacebookLoading
 
     Column(
         modifier = Modifier
@@ -157,7 +199,7 @@ fun LoginScreen(
                 label = "Email",
                 placeholder = "ban@example.com",
                 errorText = state.emailError,
-                enabled = !state.isLoading && !state.isGoogleLoading,
+                enabled = !anySocialBusy,
                 leadingIcon = Icons.Outlined.Email,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
@@ -171,7 +213,7 @@ fun LoginScreen(
                 label = "Mật khẩu",
                 placeholder = "Nhập mật khẩu",
                 errorText = state.passwordError,
-                enabled = !state.isLoading && !state.isGoogleLoading,
+                enabled = !anySocialBusy,
                 isPassword = true,
                 passwordVisible = state.passwordVisible,
                 onTogglePassword = viewModel::togglePasswordVisibility,
@@ -197,7 +239,7 @@ fun LoginScreen(
                 text = "Đăng nhập",
                 onClick = viewModel::submitLogin,
                 loading = state.isLoading,
-                enabled = !state.isGoogleLoading
+                enabled = !state.isGoogleLoading && !state.isFacebookLoading
             )
         }
 
@@ -216,8 +258,12 @@ fun LoginScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(UriiSpacing.Sm)) {
-            OutlinedButton(
-                onClick = {
+            SocialLoginChoicesRow(
+                isGoogleLoading = state.isGoogleLoading,
+                isFacebookLoading = state.isFacebookLoading,
+                enabled = !anySocialBusy,
+                facebookEnabled = NetworkConfig.enableFacebookLogin,
+                onGoogleClick = {
                     viewModel.onGoogleStart()
                     GoogleCredentialHelper.startGoogleAccessTokenFlow(context) { outcome ->
                         when (outcome) {
@@ -225,73 +271,21 @@ fun LoginScreen(
                             is GoogleSignInOutcome.ResolutionRequired -> {
                                 runCatching {
                                     googleAuthLauncher.launch(outcome.intentSenderRequest)
-                                }.onFailure { err ->
-                                    viewModel.onGoogleError(
-                                        err.message?.takeIf { it.isNotBlank() }
-                                            ?: "Không thể mở màn hình chọn tài khoản Google."
-                                    )
+                                }.onFailure {
+                                    launchBrowserFallback()
                                 }
                             }
+                            GoogleSignInOutcome.FallbackToBrowser -> launchBrowserFallback()
                             GoogleSignInOutcome.Cancelled -> viewModel.onGoogleCancelled()
                             is GoogleSignInOutcome.Error -> viewModel.onGoogleError(outcome.message)
                         }
                     }
                 },
-                enabled = !state.isLoading && !state.isGoogleLoading,
-                shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(1.dp, UriiColors.Outline),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = UriiColors.SurfaceCard,
-                    contentColor = UriiColors.OnSurface
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = UriiSpacing.MinTouchTarget)
-            ) {
-                if (state.isGoogleLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = UriiColors.Primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-                Text(
-                    text = "Đăng nhập bằng Google",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+                onFacebookClick = viewModel::onFacebookStart
+            )
 
-            // Facebook Login disabled intentionally (Backend only supports web popup OAuth callback).
-            OutlinedButton(
-                onClick = {},
-                enabled = NetworkConfig.enableFacebookLogin,
-                shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(1.dp, UriiColors.OutlineVariant),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    disabledContainerColor = UriiColors.SurfaceContainer,
-                    disabledContentColor = UriiColors.OnSurfaceVariant
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = UriiSpacing.MinTouchTarget)
-            ) {
-                Text(
-                    text = "Đăng nhập Facebook",
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = UriiColors.Cream
-                ) {
-                    Text(
-                        text = stringResource(R.string.coming_soon),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = UriiColors.OnCream,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
+            state.socialErrorMessage?.let { message ->
+                UriiBannerNotice(message = message, tone = NoticeTone.ERROR)
             }
         }
 
@@ -314,6 +308,118 @@ fun LoginScreen(
                     color = UriiColors.Primary
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun SocialLoginChoicesRow(
+    isGoogleLoading: Boolean,
+    isFacebookLoading: Boolean,
+    enabled: Boolean,
+    facebookEnabled: Boolean,
+    onGoogleClick: () -> Unit,
+    onFacebookClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SocialLoginLogoTile(
+            iconRes = R.drawable.ic_google_logo,
+            label = "Google",
+            loading = isGoogleLoading,
+            enabled = enabled,
+            onClick = onGoogleClick,
+            modifier = Modifier.weight(1f)
+        )
+        SocialLoginLogoTile(
+            iconRes = R.drawable.ic_facebook_logo,
+            label = "Facebook",
+            loading = isFacebookLoading,
+            enabled = enabled && facebookEnabled,
+            onClick = onFacebookClick,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SocialLoginLogoTile(
+    @DrawableRes iconRes: Int,
+    label: String,
+    loading: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Surface(
+        shape = shape,
+        color = UriiColors.SurfaceCard,
+        border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+        shadowElevation = 1.dp,
+        modifier = modifier
+            .heightIn(min = 84.dp)
+            .alpha(if (enabled || loading) 1f else 0.55f)
+            .clip(shape)
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp, horizontal = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier.size(30.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.2.dp,
+                        color = UriiColors.Primary
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = label,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = UriiColors.OnSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Preview(name = "Social Login Tiles (Google & Facebook)", widthDp = 390)
+@Composable
+private fun SocialLoginChoicesPreview() {
+    UriiTheme {
+        Box(
+            modifier = Modifier
+                .background(UriiColors.Surface)
+                .padding(16.dp)
+        ) {
+            SocialLoginChoicesRow(
+                isGoogleLoading = false,
+                isFacebookLoading = false,
+                enabled = true,
+                facebookEnabled = true,
+                onGoogleClick = {},
+                onFacebookClick = {}
+            )
         }
     }
 }

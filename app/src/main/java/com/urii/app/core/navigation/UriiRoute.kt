@@ -1,13 +1,13 @@
 package com.urii.app.core.navigation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Storefront
@@ -24,10 +24,10 @@ sealed interface UriiRoute {
     @Serializable data class VerifyOtp(val email: String) : UriiRoute
     @Serializable data object ForgotPassword : UriiRoute
 
-    // Bottom nav roots
+    // Bottom nav roots (5 main tabs)
     @Serializable data object Home : UriiRoute
     @Serializable data class Products(val categoryId: String? = null, val favoritesOnly: Boolean = false) : UriiRoute
-    @Serializable data class Maps(val savedOnly: Boolean = false) : UriiRoute
+    @Serializable data object Create : UriiRoute
     @Serializable data object Orders : UriiRoute
     @Serializable data object Account : UriiRoute
 
@@ -39,13 +39,14 @@ sealed interface UriiRoute {
     @Serializable data class OrderDetail(val slug: String) : UriiRoute
 
     // Maps & Custom Order
+    @Serializable data class Maps(val savedOnly: Boolean = false) : UriiRoute
     @Serializable data class MapDetail(val mapId: String) : UriiRoute
     @Serializable data object CreateMap : UriiRoute
     @Serializable data object CustomOrderForm : UriiRoute
     @Serializable data object CustomOrderHistory : UriiRoute
     @Serializable data class CustomOrderDetail(val id: String) : UriiRoute
 
-    // Blog
+    // Blog / Community
     @Serializable data class BlogList(val mode: String = "all") : UriiRoute
     @Serializable data class BlogDetail(val slug: String) : UriiRoute
     @Serializable data object BlogCreate : UriiRoute
@@ -69,15 +70,9 @@ enum class BottomNavTab(
     val requiresAuth: Boolean = false
 ) {
     HOME(UriiRoute.Home, R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home),
-    PRODUCTS(UriiRoute.Products(), R.string.nav_products, Icons.Filled.Storefront, Icons.Outlined.Storefront),
-    MAPS(UriiRoute.Maps(), R.string.nav_maps, Icons.Filled.GridView, Icons.Outlined.GridView),
-    ORDERS(
-        UriiRoute.Orders,
-        R.string.nav_orders,
-        Icons.AutoMirrored.Filled.ReceiptLong,
-        Icons.AutoMirrored.Outlined.ReceiptLong,
-        requiresAuth = true
-    ),
+    SHOP(UriiRoute.Products(), R.string.nav_products, Icons.Filled.Storefront, Icons.Outlined.Storefront),
+    CREATE(UriiRoute.Create, R.string.nav_create, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
+    COMMUNITY(UriiRoute.BlogList("all"), R.string.nav_community, Icons.Filled.Forum, Icons.Outlined.Forum),
     ACCOUNT(
         UriiRoute.Account,
         R.string.nav_account,

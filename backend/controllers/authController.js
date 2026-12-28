@@ -596,6 +596,52 @@ function oauthLinkCookie(provider, linkToken, maxAge) {
   return `urii_oauth_link_${provider}=${linkToken}; HttpOnly; SameSite=Lax; Path=/api/auth/oauth/${provider}; Max-Age=${maxAge}${secure}`;
 }
 
+function oauthClientCookie(provider, client, maxAge) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `urii_oauth_client_${provider}=${client}; HttpOnly; SameSite=Lax; Path=/api/auth/oauth/${provider}; Max-Age=${maxAge}${secure}`;
+}
+
+const MOBILE_OAUTH_TICKET_TTL_MS = 60_000;
+const MOBILE_OAUTH_TICKET_MAX = 500;
+const mobileOAuthTickets = new Map();
+
+function pruneMobileOAuthTickets() {
+  const now = Date.now();
+  for (const [key, entry] of mobileOAuthTickets) {
+    if (entry.expiresAt <= now) mobileOAuthTickets.delete(key);
+  }
+  while (mobileOAuthTickets.size >= MOBILE_OAUTH_TICKET_MAX) {
+    const oldestKey = mobileOAuthTickets.keys().next().value;
+    if (!oldestKey) break;
+    mobileOAuthTickets.delete(oldestKey);
+  }
+}
+
+function createMobileOAuthTicket(payload) {
+  pruneMobileOAuthTickets();
+  const ticket = crypto.randomBytes(24).toString('hex');
+  mobileOAuthTickets.set(ticket, {
+    payload,
+    expiresAt: Date.now() + MOBILE_OAUTH_TICKET_TTL_MS
+  });
+  return ticket;
+}
+
+exports.exchangeMobileOAuthTicket = (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ticket = typeof req.body?.ticket === 'string' ? req.body.ticket.trim() : '';
+  if (!/^[a-f\d]{48}$/i.test(ticket)) {
+    return res.status(400).json({ ok: false, message: 'Mã xác thực OAuth không hợp lệ.' });
+  }
+  const entry = mobileOAuthTickets.get(ticket);
+  mobileOAuthTickets.delete(ticket);
+  if (!entry || entry.expiresAt <= Date.now()) {
+    return res.status(400).json({ ok: false, message: 'Phiên đăng nhập đã hết hạn. Vui lòng thử lại.' });
+  }
+  const payload = entry.payload || {};
+  return res.status(payload.ok ? 200 : (payload.status || 400)).json(payload);
+};
+
 function readCookie(req, name) {
   const cookies = req.headers?.cookie || '';
   for (const cookie of cookies.split(';')) {
@@ -667,6 +713,42 @@ function sendOAuthCallbackResult(req, res, statusCode, provider, payload) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
+  const isAndroidClient = readCookie(req, `urii_oauth_client_${provider}`) === 'android';
+  if (isAndroidClient) {
+    const ticket = createMobileOAuthTicket(message);
+    const deepLink = `urii://oauth/callback?provider=${encodeURIComponent(provider)}&ticket=${encodeURIComponent(ticket)}`;
+    const serializedDeepLink = serializeForInlineScript(deepLink);
+    const html = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quay lại Urii</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #FFFAF8; color: #1F1D1D; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; text-align: center; }
+    .card { background: #fff; border: 1px solid #DFD8D8; border-radius: 20px; padding: 28px 24px; max-width: 360px; width: 100%; }
+    a { display: inline-block; margin-top: 16px; background: #840001; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 999px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <p id="oauth-message">${safeText}</p>
+    <a href="${deepLink.replace(/"/g, '&quot;')}">Quay lại ứng dụng Urii</a>
+  </div>
+  <script>
+    (function () {
+      var target = ${serializedDeepLink};
+      window.location.replace(target);
+    })();
+  </script>
+</body>
+</html>`;
+    res.status(statusCode);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(html);
+    return;
+  }
+
   const html = `<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -717,13 +799,20 @@ exports.oauthStart = async (req, res) => {
       const rejected = await checkAccountSession(verifyLinkUser(rawLinkToken));
       if (rejected) return res.status(rejected.status).json(rejected.body);
     }
+    const isAndroidClient = req.query?.client === 'android';
+    const selectAccount = req.query?.select === '1' || req.query?.select === 'true';
     const state = crypto.randomBytes(32).toString('hex');
-    const authorizationUrl = oauthProviders.buildAuthorizationUrl(provider, state);
+    const authorizationUrl = oauthProviders.buildAuthorizationUrl(provider, state, { selectAccount });
     const cookies = [oauthStateCookie(provider, state, 600)];
     if (rawLinkToken) {
       cookies.push(oauthLinkCookie(provider, rawLinkToken, 600));
     } else {
       cookies.push(oauthLinkCookie(provider, '', 0));
+    }
+    if (isAndroidClient) {
+      cookies.push(oauthClientCookie(provider, 'android', 600));
+    } else {
+      cookies.push(oauthClientCookie(provider, '', 0));
     }
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Set-Cookie', cookies);
@@ -745,9 +834,11 @@ exports.oauthCallback = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
   const linkCookieToken = readCookie(req, `urii_oauth_link_${provider}`);
+  const isAndroidClient = readCookie(req, `urii_oauth_client_${provider}`) === 'android';
   res.setHeader('Set-Cookie', [
     oauthStateCookie(provider, '', 0),
-    oauthLinkCookie(provider, '', 0)
+    oauthLinkCookie(provider, '', 0),
+    oauthClientCookie(provider, '', 0)
   ]);
 
   if (typeof req.query.error === 'string') {
@@ -813,10 +904,33 @@ exports.oauthCallback = async (req, res) => {
 
       user = existingByEmail || linkedByProviderId;
       if (!user) {
-        sendOAuthCallbackResult(req, res, 403, provider, {
-          message: 'Email này chưa đăng ký tài khoản Urii. Vui lòng đăng ký tài khoản trước.'
-        });
-        return;
+        if (isAndroidClient) {
+          const displayName = (typeof identity.name === 'string' && identity.name.trim())
+            ? identity.name.trim()
+            : email.split('@')[0];
+          user = await User.create({
+            name: displayName,
+            email,
+            avatar: '/images/avatar-non.jpg',
+            role: 'user',
+            joinDate: new Date().toLocaleDateString('vi-VN'),
+            authProviders: ['google'],
+            oauthAccounts: [{ provider: 'google', providerUserId }]
+          });
+          await createAdminNotification({
+            typeId: 'ADMIN_USER_NEW_REGISTERED',
+            eventId: String(user._id),
+            actorUserId: user._id,
+            reference: { actorUserId: String(user._id) },
+            title: 'Thành viên mới',
+            message: 'Có thành viên mới vừa đăng ký tài khoản.'
+          });
+        } else {
+          sendOAuthCallbackResult(req, res, 403, provider, {
+            message: 'Email này chưa đăng ký tài khoản Urii. Vui lòng đăng ký tài khoản trước.'
+          });
+          return;
+        }
       }
       if (user.status === 'locked') return sendOAuthCallbackResult(req, res, 403, provider, ACCOUNT_LOCKED);
       if (user.role !== 'user') {
