@@ -86,9 +86,9 @@ URII_DEBUG_API_BASE_URL=http://10.0.2.2:3002/
 # 2) Điện thoại thật cùng Wi-Fi với máy tính:
 # URII_DEBUG_API_BASE_URL=http://<IP_LAN_MAY_TINH>:3002/
 
-# URL HTTPS cho Staging / Production:
-# URII_STAGING_API_BASE_URL=https://staging-api.your-domain.com/
-# URII_RELEASE_API_BASE_URL=https://api.your-domain.com/
+# URL HTTPS cho Staging / Production (mặc định đã trỏ về Railway):
+URII_STAGING_API_BASE_URL=https://urii-android-app-production.up.railway.app/
+URII_RELEASE_API_BASE_URL=https://urii-android-app-production.up.railway.app/
 
 # Google OAuth Web Client ID (không hardcode trong mã nguồn):
 URII_GOOGLE_WEB_CLIENT_ID=<your-web-client-id>.apps.googleusercontent.com
@@ -98,7 +98,7 @@ URII_GOOGLE_WEB_CLIENT_ID=<your-web-client-id>.apps.googleusercontent.com
 
 | Build Type | Giao thức | Mục đích |
 | --- | --- | --- |
-| `debug` | Cho phép HTTP | Dev trên Emulator (`10.0.2.2`) hoặc máy thật cùng Wi-Fi |
+| `debug` | Cho phép HTTP | Dev trên Emulator (`10.0.2.2`), máy thật cùng Wi-Fi, hoặc test trực tiếp với Railway HTTPS |
 | `staging` | **Chỉ HTTPS** | Kiểm thử trước phát hành (`applicationIdSuffix = ".staging"`) |
 | `release` | **Chỉ HTTPS** | Bản phát hành Production (R8 minify + shrink resources) |
 
@@ -116,34 +116,62 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
 
 ## Triển khai Backend lên Railway (Production)
 
-1. Tạo project mới trên [Railway](https://railway.app) → **Deploy from GitHub repo** → chọn `urii-android-app`.
-2. Trong **Settings**:
-   - **Branch:** `develop` (hoặc `main` sau khi merge)
-   - **Root Directory:** `backend`
-   - **Replicas:** `1` *(bắt buộc giữ `1` để Socket.IO hoạt động đồng bộ)*
-   - **Serverless:** **Tắt (OFF)** *(để Socket.IO và worker kiểm tra hết hạn thanh toán chạy liên tục)*
-   - **Custom Start Command:** `npm run start` *(hoặc `node index.js`)*
-   - **Healthcheck:** bấm `+ Healthcheck` → nhập `/?health=true`
-   - **Watch Paths (khuyên dùng):** `/backend/**`
-   - **Networking:** bấm **Generate Domain** để lấy URL HTTPS công khai
-3. Gắn **2 Persistent Volumes** (tránh mất file khi redeploy):
-   - `/app/public/images/uploads`
-   - `/app/private/chat-attachments`
-4. Khai báo **Variables** (chỉ nhập trên Railway dashboard, **không commit `.env`**):
+Backend đang chạy trực tiếp trên **Railway**:
+- **Production URL:** `https://urii-android-app-production.up.railway.app`
+- **Healthcheck:** `https://urii-android-app-production.up.railway.app/?health=true`
+- **Webhook SePay:** `https://urii-android-app-production.up.railway.app/api/webhooks/sepay`
+- **Phiên bản Node.js:** `>=22.0.0` (đã cố định qua `backend/package.json#engines` và `backend/.node-version` = `22` để tương thích thư viện native `sharp`).
+
+### Cấu hình trên Railway
+1. Tạo project trên [Railway](https://railway.app) → **Deploy from GitHub repo** → chọn `urii-android-app`.
+2. Trong tab **Settings**:
+   - **Source → Branch:** `develop` *(hoặc `main` sau khi merge)*
+   - **Source → Root Directory:** `/backend` *(bắt buộc — nếu để trống Railway sẽ nhận nhầm là dự án Java/Gradle)*
+   - **Scale → Replicas:** `1` *(bắt buộc giữ `1` để Socket.IO hoạt động đồng bộ)*
+   - **Scale → Region:** khuyến nghị `Asia Southeast (Singapore)` nếu gói hỗ trợ để giảm độ trễ từ Việt Nam
+   - **Build → Builder:** `Railpack` (mặc định; Railway dùng Node 22/24 theo `.node-version` & `engines`)
+   - **Build → Watch Paths (khuyên dùng):** `/backend/**` *(chỉ rebuild backend khi có thay đổi trong `backend/`)*
+   - **Deploy → Custom Start Command:** để trống hoặc `npm run start` / `node index.js`
+   - **Deploy → Healthcheck:** bấm `+ Healthcheck` → nhập `/?health=true`
+   - **Deploy → Restart Policy:** `On Failure` (10 retries)
+   - **Deploy → Enable Serverless:** **Tắt (OFF)** *(để Socket.IO và worker xử lý thanh toán hết hạn chạy liên tục)*
+   - **Config-as-code:** bỏ trống *(Railway đã deprecate Config-as-code cho service mới; `backend/railway.toml` giữ lại để tham khảo)*
+   - **Networking:** bấm **Generate Domain** để tạo URL HTTPS công khai
+3. Gắn **2 Persistent Volumes** (`Ctrl + K` → `Volume`, tránh mất file khi redeploy):
+   - `/app/public/images/uploads` *(ảnh upload sản phẩm, đơn hàng, blog, custom order)*
+   - `/app/private/chat-attachments` *(file đính kèm chat hỗ trợ)*
+4. Khai báo **26 Environment Variables** trong tab **Variables → Raw Editor** *(tạo `backend/.env` cục bộ đã được `.gitignore`, tuyệt đối **không commit `.env`** và **không đặt `PORT`** để Railway tự cấp)*:
    - `NODE_ENV=production`
-   - `JWT_SECRET` *(sinh ngẫu nhiên tối thiểu 32–48 byte)*
+   - `JWT_SECRET` *(chuỗi ngẫu nhiên mới tối thiểu 32–48 byte)*
+   - `ALLOW_PUBLIC_USER_READS=false`
    - `MONGO_URI` *(connection string MongoDB Atlas)*
    - `CORS_ORIGINS` *(domain HTTPS web User/Admin nếu dùng chung backend)*
-   - `ALLOW_PUBLIC_USER_READS=false` *(tùy nhu cầu)*
+   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`
    - `GOOGLE_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CALLBACK_URL`
    - `FACEBOOK_OAUTH_CLIENT_ID`, `FACEBOOK_OAUTH_CLIENT_SECRET`, `FACEBOOK_OAUTH_CALLBACK_URL`, `FACEBOOK_GRAPH_VERSION`, `OAUTH_FRONTEND_ORIGIN`
    - `EMAIL_USER`, `EMAIL_APP_PASSWORD`
    - `GEMINI_API_KEY`
    - `SEPAY_WEBHOOK_API_KEY`, `SEPAY_WEBHOOK_SECRET`, `SEPAY_WEBHOOK_TOLERANCE_SECONDS`
    - `PAYMENT_QR_BANK_CODE`, `PAYMENT_QR_ACCOUNT_NUMBER`, `PAYMENT_QR_ACCOUNT_NAME`, `PAYMENT_QR_TEMPLATE`
-5. Trong **MongoDB Atlas → Network Access**, thêm IP cho phép Railway kết nối (thường `0.0.0.0/0` kèm mật khẩu DB mạnh).
-6. Kiểm tra sức khỏe backend:
-   `https://<domain-railway>/?health=true` → `{"status":"OK","message":"Urii Backend đang chạy!"}`
+5. Trong **MongoDB Atlas → Network Access**, thêm IP cho phép Railway kết nối (`0.0.0.0/0` kèm mật khẩu DB mạnh).
+6. Khi sửa Settings hoặc Variables, nếu Railway hiện thanh **`Staged | Deploy`** ở góc dưới phải thì bấm **`Deploy`** để áp dụng.
+
+### Endpoint đã kiểm chứng hoạt động (HTTPS)
+- `GET /?health=true` → `200 OK` (`{"status":"OK","message":"Urii Backend đang chạy!"}`)
+- `GET /api/products`, `GET /api/maps`, `GET /api/categories`, `GET /api/blogs` → `200 OK`
+- `HEAD /api/images/gallery_assets/mau-bach-tuoc.webp` → `200 OK`
+
+### Xử lý lỗi thường gặp trên Railway
+| Triệu chứng | Nguyên nhân | Cách khắc phục |
+| --- | --- | --- |
+| Build log hiện `Detected Java / Using Gradle` | Chưa đặt Root Directory | Vào **Settings → Source → Root Directory**, nhập `/backend`, lưu và Redeploy |
+| `sharp` báo `Found 18.20.5 / Requires >=20.9.0` | Railpack chạy Node 18 mặc định | Đã cố định Node `>=22.0.0` trong `backend/package.json` và `backend/.node-version` |
+| `Thiếu MONGO_URI trong cấu hình môi trường` | Chưa dán biến vào tab **Variables** | Dán đủ biến vào **Variables → Raw Editor** rồi bấm **Deploy** |
+| Domain trả `404 Application not found` | Container chưa khởi động thành công hoặc sai Target Port | Mở **Deploy Logs** xem backend đã chạy ở cổng nào và kiểm tra lại cổng trong **Settings → Networking** |
+| `◇ injected env (0) from .env` | Bình thường trên Railway | Railway nạp biến trực tiếp từ tab **Variables**, không đọc file `.env` trong container |
+
+### Giám sát liên tục (khuyến nghị)
+- Thiết lập [UptimeRobot](https://uptimerobot.com) hoặc dịch vụ tương tự ping `https://urii-android-app-production.up.railway.app/?health=true` mỗi 5 phút để nhận cảnh báo ngay nếu backend gặp sự cố.
 
 ---
 
@@ -153,7 +181,7 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
 2. Sao chép `keystore.properties.example` thành `keystore.properties` (đã được `.gitignore`) và điền 4 thông tin:
    - `storeFile`, `storePassword`, `keyAlias`, `keyPassword`
    *(Hoặc truyền qua biến môi trường: `URII_KEYSTORE_PATH`, `URII_KEYSTORE_PASSWORD`, `URII_KEY_ALIAS`, `URII_KEY_PASSWORD`.)*
-3. Đặt `URII_RELEASE_API_BASE_URL=https://<domain-railway>/` trong `local.properties` (hoặc truyền `-PURII_RELEASE_API_BASE_URL=...`).
+3. `URII_RELEASE_API_BASE_URL` mặc định đã trỏ về `https://urii-android-app-production.up.railway.app/` (có thể ghi đè trong `local.properties` hoặc `-PURII_RELEASE_API_BASE_URL=...`).
 4. Build APK / AAB Release:
    ```powershell
    .\gradlew.bat :app:assembleRelease
