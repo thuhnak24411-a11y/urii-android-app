@@ -1,9 +1,21 @@
 const nodemailer = require('nodemailer');
 
-const HTTP_EMAIL_TIMEOUT_MS = 10000;
+const DEFAULT_SMTP_HOST = 'smtp.gmail.com';
+const DEFAULT_SMTP_PORT = 587;
+const DEFAULT_FROM_NAME = 'Urii Handmade';
+const GMAIL_API_TIMEOUT_MS = 10000;
 const SMTP_CONNECTION_TIMEOUT_MS = 8000;
 const SMTP_GREETING_TIMEOUT_MS = 8000;
 const SMTP_SOCKET_TIMEOUT_MS = 10000;
+const TOKEN_EXPIRY_BUFFER_MS = 60 * 1000;
+
+let cachedTransporter = null;
+let cachedTransportKey = null;
+let cachedCreateTransportRef = null;
+
+let cachedGmailAccessToken = null;
+let cachedGmailTokenExpiry = 0;
+let cachedGmailTokenKey = null;
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -14,6 +26,26 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeHeaderText(value, fallback) {
+  const cleaned = String(value ?? '')
+    .replace(/[\r\n"]+/g, ' ')
+    .trim();
+  return cleaned || fallback;
+}
+
+function encodeMimeHeader(value) {
+  if (/^[\x20-\x7E]*$/.test(value)) return value;
+  return `=?UTF-8?B?${Buffer.from(value, 'utf8').toString('base64')}?=`;
+}
+
+function toBase64Url(input) {
+  return Buffer.from(input, 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
 function createEmailError(code, message, httpStatus = 502) {
   const err = new Error(message);
   err.code = code;
@@ -21,129 +53,189 @@ function createEmailError(code, message, httpStatus = 502) {
   return err;
 }
 
-function createTransporter() {
-  const user = process.env.EMAIL_USER;
-  const pass = process.env.EMAIL_APP_PASSWORD || process.env.EMAIL_PASS;
+function getMailConfig() {
+  const user = (process.env.EMAIL_USER || '').trim();
+  const rawPass = process.env.EMAIL_APP_PASSWORD || process.env.EMAIL_PASS || '';
+  const pass = rawPass.replace(/\s+/g, '');
+  const host = (process.env.SMTP_HOST || DEFAULT_SMTP_HOST).trim();
+  const port = Number(process.env.SMTP_PORT) || DEFAULT_SMTP_PORT;
+  const secure = port === 465;
+  const fromName = sanitizeHeaderText(process.env.EMAIL_FROM_NAME, DEFAULT_FROM_NAME);
 
-  if (user && pass) {
-    const port = Number(process.env.SMTP_PORT) || 587;
-    const timeouts = {
-      connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
-      greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
-      socketTimeout: SMTP_SOCKET_TIMEOUT_MS
-    };
+  const gmailRefreshToken = (process.env.GMAIL_REFRESH_TOKEN || '').trim();
+  const gmailClientId = (process.env.GMAIL_CLIENT_ID || process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim();
+  const gmailClientSecret = (process.env.GMAIL_CLIENT_SECRET || process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim();
 
-    if (process.env.SMTP_HOST) {
-      return nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port,
-        secure: port === 465,
-        auth: { user, pass },
-        ...timeouts
-      });
-    }
-
-    return nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user, pass },
-      ...timeouts
-    });
-  }
-
-  return null;
+  return {
+    user,
+    pass,
+    host,
+    port,
+    secure,
+    fromName,
+    gmailRefreshToken,
+    gmailClientId,
+    gmailClientSecret
+  };
 }
 
-async function sendViaBrevo({ toEmail, name, subject, htmlContent }) {
-  const apiKey = (process.env.BREVO_API_KEY || '').trim();
-  const senderEmail = (process.env.BREVO_SENDER_EMAIL || process.env.EMAIL_USER || '').trim();
-  const senderName = (process.env.BREVO_SENDER_NAME || 'Urii Handmade').trim();
+function getTransporter(config) {
+  const { user, pass, host, port, secure } = config;
+  if (!user || !pass) {
+    return null;
+  }
 
-  if (!apiKey) return null;
-  if (!senderEmail) {
+  const transportKey = `${host}:${port}:${secure}:${user}:${pass.length}`;
+  if (
+    cachedTransporter &&
+    cachedTransportKey === transportKey &&
+    cachedCreateTransportRef === nodemailer.createTransport
+  ) {
+    return cachedTransporter;
+  }
+
+  cachedCreateTransportRef = nodemailer.createTransport;
+  cachedTransportKey = transportKey;
+  cachedTransporter = nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    requireTLS: port === 587,
+    auth: { user, pass },
+    connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+    greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+    socketTimeout: SMTP_SOCKET_TIMEOUT_MS
+  });
+
+  return cachedTransporter;
+}
+
+async function getGmailAccessToken(config, forceRefresh = false) {
+  const { gmailClientId, gmailClientSecret, gmailRefreshToken } = config;
+  const tokenKey = `${gmailClientId}:${gmailRefreshToken.slice(-8)}`;
+
+  if (
+    !forceRefresh &&
+    cachedGmailAccessToken &&
+    cachedGmailTokenKey === tokenKey &&
+    Date.now() < cachedGmailTokenExpiry - TOKEN_EXPIRY_BUFFER_MS
+  ) {
+    return cachedGmailAccessToken;
+  }
+
+  const body = new URLSearchParams({
+    client_id: gmailClientId,
+    client_secret: gmailClientSecret,
+    refresh_token: gmailRefreshToken,
+    grant_type: 'refresh_token'
+  });
+
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+    signal: AbortSignal.timeout(GMAIL_API_TIMEOUT_MS)
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.access_token) {
+    console.error('[URII OTP EMAIL] Không lấy được access token Gmail API:', response.status, payload.error || 'UNKNOWN');
+    cachedGmailAccessToken = null;
+    cachedGmailTokenExpiry = 0;
     throw createEmailError(
-      'EMAIL_NOT_CONFIGURED',
-      'Thiếu BREVO_SENDER_EMAIL hoặc EMAIL_USER để gửi email qua Brevo.',
+      'GMAIL_API_AUTH_FAILED',
+      'Xác thực Gmail API thất bại. Vui lòng kiểm tra GMAIL_REFRESH_TOKEN và OAuth Client ID/Secret.',
       503
     );
   }
 
-  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: {
-      accept: 'application/json',
-      'content-type': 'application/json',
-      'api-key': apiKey
-    },
-    body: JSON.stringify({
-      sender: { name: senderName, email: senderEmail },
-      to: [{ email: toEmail, name: name || undefined }],
-      subject,
-      htmlContent
-    }),
-    signal: AbortSignal.timeout(HTTP_EMAIL_TIMEOUT_MS)
-  });
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    console.error('[URII OTP EMAIL] Brevo API lỗi:', response.status, detail);
-    throw createEmailError(
-      'EMAIL_SEND_FAILED',
-      'Không thể gửi email xác thực OTP qua Brevo lúc này. Vui lòng thử lại sau.',
-      502
-    );
-  }
-
-  const data = await response.json().catch(() => ({}));
-  console.log('[URII OTP EMAIL] Đã gửi OTP qua Brevo. MessageId:', data.messageId || 'ok');
-  return { success: true, provider: 'brevo', messageId: data.messageId };
+  const expiresInMs = (Number(payload.expires_in) || 3600) * 1000;
+  cachedGmailAccessToken = payload.access_token;
+  cachedGmailTokenKey = tokenKey;
+  cachedGmailTokenExpiry = Date.now() + expiresInMs;
+  return cachedGmailAccessToken;
 }
 
-async function sendViaResend({ toEmail, subject, htmlContent }) {
-  const apiKey = (process.env.RESEND_API_KEY || '').trim();
-  if (!apiKey) return null;
+function buildRawMimeMessage({ fromName, fromEmail, toEmail, subject, htmlContent }) {
+  const encodedFromName = encodeMimeHeader(fromName);
+  const fromHeader = fromEmail ? `"${encodedFromName}" <${fromEmail}>` : `"${encodedFromName}"`;
+  const lines = [
+    `From: ${fromHeader}`,
+    `To: ${toEmail}`,
+    `Subject: ${encodeMimeHeader(subject)}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(htmlContent, 'utf8').toString('base64')
+  ];
+  return toBase64Url(lines.join('\r\n'));
+}
 
-  const from = (process.env.RESEND_FROM || 'Urii Handmade <onboarding@resend.dev>').trim();
+async function sendViaGmailApi(config, { toEmail, subject, htmlContent }) {
+  if (!config.gmailRefreshToken) return null;
 
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      from,
-      to: [toEmail],
-      subject,
-      html: htmlContent
-    }),
-    signal: AbortSignal.timeout(HTTP_EMAIL_TIMEOUT_MS)
+  if (!config.gmailClientId || !config.gmailClientSecret) {
+    throw createEmailError(
+      'EMAIL_NOT_CONFIGURED',
+      'Thiếu GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET (hoặc GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET) để gửi qua Gmail API.',
+      503
+    );
+  }
+
+  const raw = buildRawMimeMessage({
+    fromName: config.fromName,
+    fromEmail: config.user,
+    toEmail,
+    subject,
+    htmlContent
   });
 
+  const postMessage = async (accessToken) => fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ raw }),
+    signal: AbortSignal.timeout(GMAIL_API_TIMEOUT_MS)
+  });
+
+  let accessToken = await getGmailAccessToken(config, false);
+  let response = await postMessage(accessToken);
+
+  if (response.status === 401) {
+    accessToken = await getGmailAccessToken(config, true);
+    response = await postMessage(accessToken);
+  }
+
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    console.error('[URII OTP EMAIL] Resend API lỗi:', response.status, detail);
+    const errStatus = data?.error?.status || response.status;
+    const errMessage = data?.error?.message || 'GMAIL_API_ERROR';
+    console.error('[URII OTP EMAIL] Gửi email Gmail API thất bại:', errStatus, errMessage);
     throw createEmailError(
-      'EMAIL_SEND_FAILED',
-      'Không thể gửi email xác thực OTP qua Resend lúc này. Vui lòng thử lại sau.',
+      'GMAIL_API_SEND_FAILED',
+      'Không thể gửi email xác thực OTP qua Gmail API lúc này.',
       502
     );
   }
 
-  const data = await response.json().catch(() => ({}));
-  console.log('[URII OTP EMAIL] Đã gửi OTP qua Resend. MessageId:', data.id || 'ok');
-  return { success: true, provider: 'resend', messageId: data.id };
+  console.log('[URII OTP EMAIL] Email đã được gửi thành công qua Gmail API. MessageId:', data.id || 'ok');
+  return { success: true, provider: 'gmail-api', messageId: data.id };
 }
 
 /**
- * Gửi email chứa mã OTP xác thực
- * Ưu tiên HTTPS API (Brevo / Resend) để hoạt động ổn định trên Railway (tránh chặn cổng SMTP 25/465/587),
- * sau đó mới fallback về Nodemailer SMTP với timeout nhanh.
+ * Gửi email chứa mã OTP xác thực:
+ * - Ưu tiên Gmail REST API qua HTTPS (port 443, không bị Railway chặn SMTP) khi có GMAIL_REFRESH_TOKEN.
+ * - Fallback sang Gmail SMTP (Nodemailer smtp.gmail.com:587, secure=false, STARTTLS) với transporter dùng chung.
  * @param {string} toEmail Email người nhận
  * @param {string} name Tên người nhận
  * @param {string} otp Mã OTP 6 chữ số
  * @param {'register' | 'reset-password'} purpose Mục đích xác thực
  */
 async function sendOtpEmail(toEmail, name, otp, purpose = 'register', options = {}) {
+  const config = getMailConfig();
   const isReset = purpose === 'reset-password';
   const subtitle = isReset ? 'Yêu cầu đặt lại mật khẩu' : 'Xác thực tài khoản của bạn';
   const messageBody = isReset
@@ -185,31 +277,30 @@ async function sendOtpEmail(toEmail, name, otp, purpose = 'register', options = 
       <hr style="border: none; border-top: 1px solid #f0f0f0; margin: 24px 0 16px;" />
       
       <p style="font-size: 12px; color: #999; text-align: center; margin: 0;">
-        © ${new Date().getFullYear()} Urii Handmade. Tất cả các quyền được bảo lưu.
+        © ${new Date().getFullYear()} ${escapeHtml(config.fromName)}. Tất cả các quyền được bảo lưu.
       </p>
     </div>
   `;
 
-  try {
-    const brevoResult = await sendViaBrevo({ toEmail, name, subject, htmlContent });
-    if (brevoResult) return brevoResult;
-
-    const resendResult = await sendViaResend({ toEmail, subject, htmlContent });
-    if (resendResult) return resendResult;
-  } catch (error) {
-    if (error.code && error.httpStatus) throw error;
-    console.error('[URII OTP EMAIL] Gửi email qua HTTPS API thất bại:', error.name, error.message);
-    throw createEmailError(
-      'EMAIL_SEND_FAILED',
-      'Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau.',
-      502
-    );
+  if (config.gmailRefreshToken) {
+    try {
+      const apiResult = await sendViaGmailApi(config, { toEmail, subject, htmlContent });
+      if (apiResult) return apiResult;
+    } catch (error) {
+      if (error.code && error.httpStatus) throw error;
+      console.error('[URII OTP EMAIL] Lỗi kết nối Gmail API:', error.name, error.message);
+      throw createEmailError(
+        'GMAIL_API_SEND_FAILED',
+        'Không thể gửi email xác thực OTP qua Gmail API lúc này.',
+        502
+      );
+    }
   }
 
-  const transporter = createTransporter();
+  const transporter = getTransporter(config);
 
   if (!transporter) {
-    console.warn('[URII OTP EMAIL] Email chưa được cấu hình (thiếu BREVO_API_KEY / RESEND_API_KEY / EMAIL_USER + EMAIL_APP_PASSWORD).');
+    console.warn('[URII OTP EMAIL] Email chưa được cấu hình (thiếu GMAIL_REFRESH_TOKEN hoặc EMAIL_USER/EMAIL_APP_PASSWORD).');
     if (options.strict) {
       throw createEmailError(
         'EMAIL_NOT_CONFIGURED',
@@ -222,23 +313,30 @@ async function sendOtpEmail(toEmail, name, otp, purpose = 'register', options = 
 
   try {
     const info = await transporter.sendMail({
-      from: `"Urii Handmade" <${process.env.EMAIL_USER}>`,
+      from: `"${config.fromName}" <${config.user}>`,
       to: toEmail,
       subject,
       html: htmlContent
     });
-    console.log('[URII OTP EMAIL] Email đã được gửi thành công qua SMTP. MessageId:', info.messageId);
+    console.log('[URII OTP EMAIL] Email đã được gửi thành công qua Gmail SMTP. MessageId:', info.messageId);
     return { success: true, provider: 'smtp', messageId: info.messageId };
   } catch (error) {
     const errCode = error.code || 'SMTP_ERROR';
-    console.error('[URII OTP EMAIL] Gửi email SMTP thất bại:', errCode, error.message);
+    console.error('[URII OTP EMAIL] Gửi email SMTP thất bại:', errCode);
     const isNetworkBlockedOrTimeout = ['ETIMEDOUT', 'ECONNECTION', 'ENETUNREACH', 'ECONNREFUSED', 'ESOCKET'].includes(errCode)
       || /timeout/i.test(error.message || '');
     if (isNetworkBlockedOrTimeout) {
-      console.error('[URII OTP EMAIL] Gợi ý: Railway có thể đang chặn cổng SMTP (25/465/587). Hãy cấu hình BREVO_API_KEY hoặc RESEND_API_KEY để gửi qua HTTPS (port 443).');
+      console.error('[URII OTP EMAIL] Gợi ý: Máy chủ không thể kết nối smtp.gmail.com (cổng 587 bị chặn). Hãy cấu hình GMAIL_REFRESH_TOKEN để gửi qua Gmail API (HTTPS 443).');
       throw createEmailError(
         'SMTP_BLOCKED_OR_TIMEOUT',
-        'Máy chủ không kết nối được dịch vụ gửi email (cổng SMTP bị chặn hoặc hết thời gian chờ). Vui lòng cấu hình BREVO_API_KEY hoặc RESEND_API_KEY trên Railway.',
+        'Máy chủ không kết nối được Gmail SMTP (cổng 587 bị chặn). Vui lòng cấu hình GMAIL_REFRESH_TOKEN để gửi qua Gmail API (HTTPS).',
+        503
+      );
+    }
+    if (errCode === 'EAUTH') {
+      throw createEmailError(
+        'SMTP_AUTH_FAILED',
+        'Xác thực Gmail SMTP thất bại. Vui lòng kiểm tra EMAIL_USER và EMAIL_APP_PASSWORD.',
         503
       );
     }
