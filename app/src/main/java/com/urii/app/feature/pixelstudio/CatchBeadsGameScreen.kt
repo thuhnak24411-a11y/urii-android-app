@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
+import com.urii.app.core.designsystem.UriiStrings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -644,21 +646,45 @@ fun CatchBeadsGameScreen(
         else -> R.drawable.catch_girl_run
     }
 
+    var showGuideDialog by remember { mutableStateOf(false) }
+    if (showGuideDialog) {
+        GameGuidePagerDialog(
+            isMemory = false,
+            subtitle = UriiStrings.t("Vuốt để xem từng bước chơi", "Swipe to view each step"),
+            primaryButtonText = UriiStrings.t("Tiếp tục chơi", "Resume"),
+            primaryEnabled = true,
+            onPrimaryClick = {
+                showGuideDialog = false
+                if (gameState == CatchGameState.PAUSED) gameState = CatchGameState.PLAYING
+            },
+            onDismiss = {
+                showGuideDialog = false
+                if (gameState == CatchGameState.PAUSED) gameState = CatchGameState.PLAYING
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar(
-            title = "Hứng Hạt Nhựa",
+            title = UriiStrings.t("Hứng Hạt Nhựa", "Bead Catcher"),
             onBack = onBack,
             actions = {
+                IconButton(onClick = {
+                    if (gameState == CatchGameState.PLAYING) gameState = CatchGameState.PAUSED
+                    showGuideDialog = true
+                }) {
+                    Icon(Icons.AutoMirrored.Filled.HelpOutline, UriiStrings.t("Hướng dẫn", "Guide"), tint = UriiColors.PrimaryDark)
+                }
                 IconButton(onClick = { soundOn = !soundOn }) {
-                    Icon(if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, "Âm thanh", tint = UriiColors.PrimaryDark)
+                    Icon(if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, UriiStrings.t("Âm thanh", "Sound"), tint = UriiColors.PrimaryDark)
                 }
                 IconButton(onClick = {
                     gameState = if (gameState == CatchGameState.PLAYING) CatchGameState.PAUSED else CatchGameState.PLAYING
                 }) {
-                    Icon(if (gameState == CatchGameState.PAUSED) Icons.Filled.PlayArrow else Icons.Filled.Pause, "Tạm dừng", tint = UriiColors.PrimaryDark)
+                    Icon(if (gameState == CatchGameState.PAUSED) Icons.Filled.PlayArrow else Icons.Filled.Pause, UriiStrings.t("Tạm dừng", "Pause"), tint = UriiColors.PrimaryDark)
                 }
                 IconButton(onClick = { resetLevel(levelIdx) }) {
-                    Icon(Icons.Filled.Refresh, "Chơi lại", tint = UriiColors.Primary)
+                    Icon(Icons.Filled.Refresh, UriiStrings.t("Chơi lại", "Restart"), tint = UriiColors.Primary)
                 }
             }
         )

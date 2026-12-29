@@ -170,7 +170,7 @@ fun GlobalSearchScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại", tint = UriiColors.PrimaryDark)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, com.urii.app.core.designsystem.UriiStrings.t("Quay lại", "Back"), tint = UriiColors.PrimaryDark)
             }
             OutlinedTextField(
                 value = query,
@@ -188,7 +188,7 @@ fun GlobalSearchScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, null, tint = UriiColors.Primary, modifier = Modifier.size(19.dp)) },
                 trailingIcon = {
                     if (query.isNotBlank()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Xóa", modifier = Modifier.size(18.dp)) }
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, com.urii.app.core.designsystem.UriiStrings.t("Xóa", "Clear"), modifier = Modifier.size(18.dp)) }
                     }
                 },
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, color = UriiColors.OnSurface),
@@ -277,7 +277,7 @@ fun GlobalSearchScreen(
                                 Text(term, style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurface)
                                 Icon(
                                     Icons.Filled.Close,
-                                    "Xóa từ khóa",
+                                    com.urii.app.core.designsystem.UriiStrings.t("Xóa từ khóa", "Remove keyword"),
                                     tint = UriiColors.OnSurfaceVariant,
                                     modifier = Modifier.size(13.dp).clickable { viewModel.removeSearch(term) }
                                 )
@@ -294,11 +294,22 @@ fun GlobalSearchScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             if (filteredProducts.isEmpty() && filteredMaps.isEmpty() && !state.loading) {
-                item { UriiEmptyView("Không tìm thấy kết quả phù hợp cho \"$query\".") }
+                item {
+                    UriiEmptyView(
+                        com.urii.app.core.designsystem.UriiStrings.t(
+                            "Không tìm thấy kết quả phù hợp cho \"$query\".",
+                            "No matching results found for \"$query\"."
+                        )
+                    )
+                }
             }
             if (filteredProducts.isNotEmpty()) {
                 item {
-                    Text("Sản phẩm (${filteredProducts.size})", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                    Text(
+                        com.urii.app.core.designsystem.UriiStrings.t("Sản phẩm (${filteredProducts.size})", "Products (${filteredProducts.size})"),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = UriiColors.PrimaryDark
+                    )
                 }
                 items(filteredProducts.take(20), key = { "p_${it.effectiveId}" }) { prod ->
                     Surface(
@@ -327,7 +338,11 @@ fun GlobalSearchScreen(
             }
             if (filteredMaps.isNotEmpty()) {
                 item {
-                    Text("Map mẫu (${filteredMaps.size})", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                    Text(
+                        com.urii.app.core.designsystem.UriiStrings.t("Map mẫu (${filteredMaps.size})", "Sample maps (${filteredMaps.size})"),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = UriiColors.PrimaryDark
+                    )
                 }
                 items(filteredMaps.take(20), key = { "m_${it.mapId}" }) { map ->
                     Surface(

@@ -75,7 +75,7 @@ class UriiSettingsStore @Inject constructor(
 
     fun setCoverUrlFor(userId: String?, url: String) {
         if (userId.isNullOrBlank()) return
-        prefs.edit { putString("cover_$userId", url) }
+        prefs.edit(commit = true) { putString("cover_$userId", url) }
     }
 
     fun bioFor(userId: String?): String =
@@ -83,7 +83,7 @@ class UriiSettingsStore @Inject constructor(
 
     fun setBioFor(userId: String?, bio: String) {
         if (userId.isNullOrBlank()) return
-        prefs.edit { putString("bio_$userId", bio.trim()) }
+        prefs.edit(commit = true) { putString("bio_$userId", bio.trim()) }
     }
 
     fun likedReviewIds(): Set<String> =

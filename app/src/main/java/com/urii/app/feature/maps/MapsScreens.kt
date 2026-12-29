@@ -257,11 +257,12 @@ fun SampleMapsScreen(
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar(
-            title = if (savedOnly) "Map đã lưu" else "Thư viện map mẫu",
+            title = if (savedOnly) com.urii.app.core.designsystem.UriiStrings.t("Map đã lưu", "Saved Maps")
+            else com.urii.app.core.designsystem.UriiStrings.t("Thư viện map mẫu", "Pattern Library"),
             onBack = onBack,
             actions = {
                 IconButton(onClick = onOpenCreateMap) {
-                    Icon(Icons.Filled.AutoFixHigh, "Tạo map từ ảnh", tint = UriiColors.Primary)
+                    Icon(Icons.Filled.AutoFixHigh, com.urii.app.core.designsystem.UriiStrings.t("Tạo map từ ảnh", "Photo to Pattern"), tint = UriiColors.Primary)
                 }
             }
         )
@@ -270,7 +271,7 @@ fun SampleMapsScreen(
             onValueChange = viewModel::setQuery,
             placeholder = {
                 Text(
-                    "Tìm map mẫu...",
+                    com.urii.app.core.designsystem.UriiStrings.t("Tìm map mẫu...", "Search sample maps..."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = UriiColors.OnSurfaceVariant
                 )

@@ -101,12 +101,15 @@ fun CreateHubScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Không gian sáng tạo Urii",
+                                    text = com.urii.app.core.designsystem.UriiStrings.t("Không gian sáng tạo Urii", "Urii Creative Space"),
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = UriiColors.PrimaryDark
                                 )
                                 Text(
-                                    text = "Chọn công cụ bạn muốn để lên ý tưởng, chuyển ảnh thành map hạt ủi hoặc đặt làm thành phẩm theo yêu cầu.",
+                                    text = com.urii.app.core.designsystem.UriiStrings.t(
+                                        "Chọn công cụ bạn muốn để lên ý tưởng, chuyển ảnh thành map hạt ủi hoặc đặt làm thành phẩm theo yêu cầu.",
+                                        "Choose a tool to explore bead patterns, convert photos to maps, or order custom handmade art."
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = UriiColors.OnSurfaceVariant
                                 )
@@ -130,9 +133,12 @@ fun CreateHubScreen(
 
             item {
                 CreateFeatureCard(
-                    title = "Thư viện Map mẫu",
-                    description = "60+ mẫu Perler Beads theo độ khó Dễ, Trung bình, Khó — lưu và đổi tên dễ dàng.",
-                    ctaLabel = "Khám phá map mẫu",
+                    title = com.urii.app.core.designsystem.UriiStrings.t("Thư viện Map mẫu", "Sample Maps"),
+                    description = com.urii.app.core.designsystem.UriiStrings.t(
+                        "60+ mẫu Perler Beads theo độ khó Dễ, Trung bình, Khó — lưu và đổi tên dễ dàng.",
+                        "60+ Perler bead patterns sorted by Easy, Medium, and Hard — save and rename easily."
+                    ),
+                    ctaLabel = com.urii.app.core.designsystem.UriiStrings.t("Khám phá map mẫu", "Explore maps"),
                     icon = Icons.Filled.GridView,
                     iconBg = UriiColors.SoftProductsTile,
                     iconTint = UriiColors.Primary,
@@ -142,9 +148,12 @@ fun CreateHubScreen(
 
             item {
                 CreateFeatureCard(
-                    title = "Tạo Map từ ảnh",
-                    description = "Chọn ảnh yêu thích và chuyển đổi tự động sang bảng 295 mã màu hạt ủi chuẩn, xuất PDF.",
-                    ctaLabel = "Tạo map ngay",
+                    title = com.urii.app.core.designsystem.UriiStrings.t("Tạo Map từ ảnh", "Image to Bead Map"),
+                    description = com.urii.app.core.designsystem.UriiStrings.t(
+                        "Chọn ảnh yêu thích và chuyển đổi tự động sang bảng màu hạt ủi chuẩn, xuất hướng dẫn.",
+                        "Turn any photo into a Perler bead pattern with color counts and step-by-step guide."
+                    ),
+                    ctaLabel = com.urii.app.core.designsystem.UriiStrings.t("Tạo map ngay", "Create map"),
                     icon = Icons.Filled.AutoFixHigh,
                     iconBg = UriiColors.SoftMapsTile,
                     iconTint = UriiColors.Warning,
@@ -154,9 +163,12 @@ fun CreateHubScreen(
 
             item {
                 CreateFeatureCard(
-                    title = "Đặt theo yêu cầu",
-                    description = "Gửi ý tưởng, ảnh tham khảo và kích thước mong muốn để đội ngũ Urii báo giá & thực hiện.",
-                    ctaLabel = "Gửi yêu cầu đặt riêng",
+                    title = com.urii.app.core.designsystem.UriiStrings.t("Đặt theo yêu cầu", "Custom Order"),
+                    description = com.urii.app.core.designsystem.UriiStrings.t(
+                        "Gửi ý tưởng, ảnh tham khảo và kích thước mong muốn để đội ngũ Urii báo giá & thực hiện.",
+                        "Send your idea, photo, and preferred size for a custom quote and handmade crafting."
+                    ),
+                    ctaLabel = com.urii.app.core.designsystem.UriiStrings.t("Gửi yêu cầu đặt riêng", "Request custom"),
                     icon = Icons.Filled.AutoAwesome,
                     iconBg = UriiColors.SoftOrderTile,
                     iconTint = UriiColors.PrimaryDark,
@@ -167,8 +179,11 @@ fun CreateHubScreen(
             item {
                 CreateFeatureCard(
                     title = "Urii Game",
-                    description = "Chơi Lật Thẻ Tìm Cặp, Hứng Hạt Nhựa và nhận Xu Urii mỗi ngày (1 xu = 1₫).",
-                    ctaLabel = "Vào Urii Game",
+                    description = com.urii.app.core.designsystem.UriiStrings.t(
+                        "Chơi Lật Thẻ Tìm Cặp, Hứng Hạt Nhựa và nhận Xu Urii mỗi ngày (1 xu = 1₫).",
+                        "Play Memory Match & Bead Catcher to earn Urii Coins every day (1 coin = 1₫)."
+                    ),
+                    ctaLabel = com.urii.app.core.designsystem.UriiStrings.t("Vào Urii Game", "Open Urii Game"),
                     icon = Icons.Filled.VideogameAsset,
                     iconBg = UriiColors.Cream,
                     iconTint = UriiColors.OnSurface,
@@ -179,7 +194,7 @@ fun CreateHubScreen(
             item {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Lối tắt của bạn",
+                    text = com.urii.app.core.designsystem.UriiStrings.t("Lối tắt của bạn", "Your shortcuts"),
                     style = MaterialTheme.typography.titleMedium,
                     color = UriiColors.OnSurface
                 )
@@ -189,13 +204,13 @@ fun CreateHubScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CreateQuickShortcut(
-                        label = "Map đã lưu",
+                        label = com.urii.app.core.designsystem.UriiStrings.t("Map đã lưu", "Saved Maps"),
                         icon = Icons.Filled.Bookmark,
                         onClick = onOpenSavedMaps,
                         modifier = Modifier.weight(1f)
                     )
                     CreateQuickShortcut(
-                        label = "Đơn đặt riêng",
+                        label = com.urii.app.core.designsystem.UriiStrings.t("Đơn đặt riêng", "Custom Orders"),
                         icon = Icons.Filled.History,
                         onClick = onOpenCustomOrderHistory,
                         modifier = Modifier.weight(1f)

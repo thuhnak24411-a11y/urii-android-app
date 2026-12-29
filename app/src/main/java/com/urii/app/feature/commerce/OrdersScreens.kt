@@ -475,26 +475,50 @@ fun OrderDetailScreen(
                 }
 
                 if (showCancelDialog) {
-                    var selectedReason by remember { mutableStateOf(state.metadata.cancelReasons.firstOrNull()?.id) }
+                    val webCancelReasons = state.metadata.cancelReasons.ifEmpty {
+                        listOf(
+                            com.urii.app.data.ReasonMetaDto("CANCEL_WRONG_ADDRESS", "Tôi muốn thay đổi địa chỉ giao hàng"),
+                            com.urii.app.data.ReasonMetaDto("CANCEL_VOUCHER", "Tôi muốn nhập / thay đổi mã Voucher giảm giá"),
+                            com.urii.app.data.ReasonMetaDto("CANCEL_WRONG_INFO", "Tôi muốn thay đổi sản phẩm trong đơn hàng"),
+                            com.urii.app.data.ReasonMetaDto("CANCEL_PAYMENT_ISSUE", "Thủ tục thanh toán quá rắc rối"),
+                            com.urii.app.data.ReasonMetaDto("CANCEL_FIND_CHEAPER", "Tìm thấy giá rẻ hơn ở nơi khác"),
+                            com.urii.app.data.ReasonMetaDto("CANCEL_CHANGE_MIND", "Tôi đổi ý, không muốn mua nữa"),
+                            com.urii.app.data.ReasonMetaDto("CANCEL_OTHER", "Lý do khác (vui lòng nêu rõ lý do)", requiresNote = true),
+                        )
+                    }
+                    var selectedReason by remember { mutableStateOf(webCancelReasons.firstOrNull()?.id) }
                     var note by remember { mutableStateOf("") }
-                    val selectedMeta = state.metadata.cancelReasons.firstOrNull { it.id == selectedReason }
-                    val noteRequired = selectedMeta?.requiresNote == true
+                    val selectedMeta = webCancelReasons.firstOrNull { it.id == selectedReason }
+                    val noteRequired = selectedMeta?.requiresNote == true || selectedReason == "CANCEL_OTHER"
                     AlertDialog(
                         onDismissRequest = { showCancelDialog = false },
-                        title = { Text("Hủy đơn hàng") },
+                        containerColor = UriiColors.SurfaceCard,
+                        title = { Text("Chọn lý do hủy đơn hàng", style = MaterialTheme.typography.titleMedium, color = UriiColors.PrimaryDark) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                                state.metadata.cancelReasons.forEach { r ->
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { selectedReason = r.id }) {
-                                        RadioButton(selected = selectedReason == r.id, onClick = { selectedReason = r.id })
-                                        Text(r.label, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "Vui lòng chọn lý do hủy đơn. Nếu chọn \"Lý do khác\", vui lòng nhập chi tiết.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = UriiColors.OnSurfaceVariant
+                                )
+                                webCancelReasons.forEach { r ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (selectedReason == r.id) UriiColors.Cream else UriiColors.SurfaceContainer,
+                                        border = BorderStroke(0.9.dp, if (selectedReason == r.id) UriiColors.Primary else UriiColors.OutlineVariant),
+                                        modifier = Modifier.fillMaxWidth().clickable { selectedReason = r.id }
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                            RadioButton(selected = selectedReason == r.id, onClick = { selectedReason = r.id })
+                                            Text(r.label, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurface)
+                                        }
                                     }
                                 }
                                 UriiFormField(
                                     note,
                                     { note = it },
-                                    if (noteRequired) "Ghi chú (bắt buộc)" else "Ghi chú",
-                                    "Lý do khác..."
+                                    if (noteRequired) "Ghi chú chi tiết *" else "Ghi chú thêm (tùy chọn)",
+                                    "Nhập lý do hủy đơn..."
                                 )
                             }
                         },
@@ -503,15 +527,27 @@ fun OrderDetailScreen(
                                 enabled = !noteRequired || note.isNotBlank(),
                                 onClick = { showCancelDialog = false; viewModel.cancelOrder(selectedReason, note) }
                             ) {
-                                Text("Xác nhận hủy", color = UriiColors.Error)
+                                Text("Xác nhận hủy đơn", color = UriiColors.Error)
                             }
                         },
-                        dismissButton = { TextButton(onClick = { showCancelDialog = false }) { Text("Đóng") } }
+                        dismissButton = { TextButton(onClick = { showCancelDialog = false }) { Text("Giữ lại đơn") } }
                     )
                 }
 
                 if (showReturnDialog) {
-                    var selectedReason by remember { mutableStateOf(state.metadata.returnReasons.firstOrNull()?.id.orEmpty()) }
+                    val webReturnReasons = state.metadata.returnReasons.ifEmpty {
+                        listOf(
+                            com.urii.app.data.ReasonMetaDto("MISSING_QUANTITY", "Thiếu hàng"),
+                            com.urii.app.data.ReasonMetaDto("WRONG_ITEM", "Người bán gửi sai hàng"),
+                            com.urii.app.data.ReasonMetaDto("DAMAGED", "Hàng bể vỡ"),
+                            com.urii.app.data.ReasonMetaDto("DEFECTIVE", "Hàng lỗi, không hoạt động"),
+                            com.urii.app.data.ReasonMetaDto("EXPIRED", "Hàng hết hạn sử dụng"),
+                            com.urii.app.data.ReasonMetaDto("NOT_AS_DESCRIBED", "Khác với mô tả", requiresNote = true),
+                        )
+                    }
+                    var step by remember { mutableStateOf("situation") } // situation | form
+                    var situation by remember { mutableStateOf("damaged") } // damaged | not_received
+                    var selectedReason by remember { mutableStateOf(webReturnReasons.firstOrNull()?.id.orEmpty()) }
                     var note by remember { mutableStateOf("") }
                     var uploadedUrls by remember { mutableStateOf<List<String>>(emptyList()) }
                     var uploading by remember { mutableStateOf(false) }
@@ -527,36 +563,97 @@ fun OrderDetailScreen(
                             }
                         }
                     }
-                    val selectedMeta = state.metadata.returnReasons.firstOrNull { it.id == selectedReason }
+                    val selectedMeta = webReturnReasons.firstOrNull { it.id == selectedReason }
                     val noteRequired = selectedMeta?.requiresNote == true
                     AlertDialog(
                         onDismissRequest = { showReturnDialog = false },
-                        title = { Text("Trả hàng / Hoàn tiền") },
+                        containerColor = UriiColors.SurfaceCard,
+                        title = {
+                            Text(
+                                if (step == "situation") "Chọn tình huống gặp phải" else "Yêu cầu Trả hàng / Hoàn tiền",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = UriiColors.PrimaryDark
+                            )
+                        },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                                state.metadata.returnReasons.forEach { r ->
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { selectedReason = r.id }) {
-                                        RadioButton(selected = selectedReason == r.id, onClick = { selectedReason = r.id })
-                                        Text(r.label, style = MaterialTheme.typography.bodySmall)
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                if (step == "situation") {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (situation == "damaged") UriiColors.Cream else UriiColors.SurfaceContainer,
+                                        border = BorderStroke(1.dp, if (situation == "damaged") UriiColors.Primary else UriiColors.OutlineVariant),
+                                        modifier = Modifier.fillMaxWidth().clickable { situation = "damaged"; step = "form" }
+                                    ) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text("Tôi đã nhận hàng nhưng hàng có vấn đề", style = MaterialTheme.typography.labelLarge, color = UriiColors.PrimaryDark)
+                                            Text("Thiếu hàng, giao sai, bể vỡ, lỗi hoặc khác mô tả.", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                        }
                                     }
-                                }
-                                UriiFormField(
-                                    note, { note = it },
-                                    if (noteRequired) "Mô tả chi tiết (bắt buộc)" else "Mô tả chi tiết",
-                                    "Tình trạng sản phẩm..."
-                                )
-                                TextButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !uploading) {
-                                    Text(if (uploading) "Đang tải ảnh..." else "+ Đính kèm ảnh minh chứng (${uploadedUrls.size})")
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (situation == "not_received") UriiColors.Cream else UriiColors.SurfaceContainer,
+                                        border = BorderStroke(1.dp, if (situation == "not_received") UriiColors.Primary else UriiColors.OutlineVariant),
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            situation = "not_received"
+                                            selectedReason = "MISSING_QUANTITY"
+                                            step = "form"
+                                        }
+                                    ) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text("Tôi chưa nhận được hàng", style = MaterialTheme.typography.labelLarge, color = UriiColors.PrimaryDark)
+                                            Text("Đơn báo đã giao nhưng bạn chưa nhận được kiện hàng.", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                        }
+                                    }
+                                } else {
+                                    webReturnReasons.forEach { r ->
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (selectedReason == r.id) UriiColors.Cream else UriiColors.SurfaceContainer,
+                                            border = BorderStroke(0.9.dp, if (selectedReason == r.id) UriiColors.Primary else UriiColors.OutlineVariant),
+                                            modifier = Modifier.fillMaxWidth().clickable { selectedReason = r.id }
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                                RadioButton(selected = selectedReason == r.id, onClick = { selectedReason = r.id })
+                                                Text(r.label, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurface)
+                                            }
+                                        }
+                                    }
+                                    UriiFormField(
+                                        note, { note = it },
+                                        if (noteRequired) "Mô tả chi tiết *" else "Mô tả tình trạng sản phẩm",
+                                        "Nhập thông tin chi tiết để Urii xử lý nhanh..."
+                                    )
+                                    if (uploadedUrls.isNotEmpty()) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            uploadedUrls.take(4).forEach { u ->
+                                                AsyncImage(
+                                                    model = ImageUrlResolver.resolve(u),
+                                                    contentDescription = "Ảnh minh chứng",
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.size(56.dp).background(UriiColors.HeroCream, RoundedCornerShape(8.dp))
+                                                )
+                                            }
+                                        }
+                                    }
+                                    TextButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !uploading) {
+                                        Text(if (uploading) "Đang tải ảnh..." else "+ Đính kèm ảnh minh chứng (${uploadedUrls.size})", color = UriiColors.Primary)
+                                    }
                                 }
                             }
                         },
                         confirmButton = {
-                            TextButton(
-                                enabled = selectedReason.isNotBlank() && (!noteRequired || note.isNotBlank()) && !uploading,
-                                onClick = { showReturnDialog = false; viewModel.requestReturn(selectedReason, note, uploadedUrls) }
-                            ) { Text("Gửi yêu cầu", color = UriiColors.Primary) }
+                            if (step == "form") {
+                                TextButton(
+                                    enabled = selectedReason.isNotBlank() && (!noteRequired || note.isNotBlank()) && !uploading,
+                                    onClick = { showReturnDialog = false; viewModel.requestReturn(selectedReason, note, uploadedUrls) }
+                                ) { Text("Gửi yêu cầu hoàn tiền", color = UriiColors.Primary) }
+                            }
                         },
-                        dismissButton = { TextButton(onClick = { showReturnDialog = false }) { Text("Đóng") } }
+                        dismissButton = {
+                            TextButton(onClick = { if (step == "form") step = "situation" else showReturnDialog = false }) {
+                                Text(if (step == "form") "Quay lại" else "Đóng")
+                            }
+                        }
                     )
                 }
 

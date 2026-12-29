@@ -663,11 +663,6 @@ fun CheckoutScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                UriiStatusBadge("Yêu thích", UriiColors.Primary, Color.White)
-                                Icon(Icons.Filled.Storefront, null, tint = UriiColors.PrimaryDark, modifier = Modifier.size(16.dp))
-                                Text("Urii Handmade Store", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
-                            }
                             state.items.forEach { item ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -703,7 +698,11 @@ fun CheckoutScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(Icons.Filled.ConfirmationNumber, null, tint = UriiColors.Primary, modifier = Modifier.size(18.dp))
-                                    Text("Voucher của Shop", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = UriiColors.OnSurface)
+                                    Text(
+                                        com.urii.app.core.designsystem.UriiStrings.t("Voucher của tôi", "My Vouchers"),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = UriiColors.OnSurface
+                                    )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(

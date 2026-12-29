@@ -31,6 +31,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
@@ -44,6 +51,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.urii.app.core.designsystem.UriiStrings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -211,78 +221,28 @@ fun UriiGameEntryScreen(
 
     pendingGameIntro?.let { target ->
         val isMemory = target == ActiveMiniGame.MEMORY_CARDS
-        AlertDialog(
-            onDismissRequest = { pendingGameIntro = null },
-            containerColor = UriiColors.SurfaceCard,
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Image(
-                        painter = painterResource(if (isMemory) R.drawable.game_icon_memory else R.drawable.game_icon_catch),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
-                    )
-                    Column {
-                        Text(
-                            if (isMemory) "Lật Thẻ Tìm Cặp" else "Hứng Hạt Nhựa",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = UriiColors.PrimaryDark,
+        GameGuidePagerDialog(
+            isMemory = isMemory,
+            subtitle = UriiStrings.t(
+                "Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays} lượt chơi hôm nay • Tối đa ${rewards.dailyGameCoinsCap} xu/ngày",
+                "${rewards.remainingPlays}/${rewards.maxDailyGamePlays} plays left today • Max ${rewards.dailyGameCoinsCap} coins/day"
+            ),
+            primaryButtonText = if (rewards.remainingPlays > 0) UriiStrings.t("Bắt đầu chơi", "Start Playing") else UriiStrings.t("Hết lượt hôm nay", "No plays left"),
+            primaryEnabled = rewards.remainingPlays > 0,
+            onPrimaryClick = {
+                if (hubViewModel.tryConsumePlay()) {
+                    pendingGameIntro = null
+                    mode = target
+                } else {
+                    onShowMessage(
+                        UriiStrings.t(
+                            "Bạn đã dùng hết ${rewards.maxDailyGamePlays} lượt chơi hôm nay. Quay lại vào ngày mai nhé!",
+                            "You have used all ${rewards.maxDailyGamePlays} plays today. Come back tomorrow!"
                         )
-                        Text(
-                            "Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays} lượt chơi hôm nay",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (rewards.remainingPlays > 0) UriiColors.Primary else UriiColors.Error,
-                        )
-                    }
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (isMemory) {
-                            "• Lật 2 thẻ có hình giống nhau để tạo cặp trước khi hết giờ.\n• Cấp càng cao càng nhiều cặp thẻ, thời gian chặt hơn nhưng thưởng xu lớn hơn.\n• Thưởng: Cấp 1 (+20 xu, 3 sao +10) / Cấp 2 (+35 xu, 3 sao +15) / Cấp 3 (+55 xu, 3 sao +20)."
-                        } else {
-                            "• Kéo giỏ mây hứng hạt nhựa và cụm hạt rơi từ cây Perler.\n• Ăn Ngôi sao, Đồng hồ thêm giờ, Nam châm và Xu x2 điểm.\n• Né hạt xám đá nứt để giữ tim và chuỗi combo.\n• Thưởng: Cấp 1 (+20 xu) / Cấp 2 (+35 xu) / Cấp 3 (+55 xu) / Cấp 4 (+80 xu)."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = UriiColors.OnSurface,
-                    )
-                    Text(
-                        "Tối đa ${rewards.dailyGameCoinsCap} xu/ngày từ trò chơi (1 xu = 1₫).",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = UriiColors.OnSurfaceVariant,
                     )
                 }
             },
-            confirmButton = {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (rewards.remainingPlays > 0) UriiColors.Primary else UriiColors.OutlineVariant,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(enabled = rewards.remainingPlays > 0) {
-                        if (hubViewModel.tryConsumePlay()) {
-                            pendingGameIntro = null
-                            mode = target
-                        } else {
-                            onShowMessage("Bạn đã dùng hết ${rewards.maxDailyGamePlays} lượt chơi hôm nay. Quay lại vào ngày mai nhé!")
-                        }
-                    },
-                ) {
-                    Text(
-                        if (rewards.remainingPlays > 0) "Bắt đầu chơi" else "Hết lượt hôm nay",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingGameIntro = null }) {
-                    Text("Đóng", color = UriiColors.OnSurfaceVariant)
-                }
-            },
+            onDismiss = { pendingGameIntro = null }
         )
     }
 
@@ -669,20 +629,35 @@ private fun MemoryCardGameScreen(
     val secs = timeLeft % 60
     val timerProgress = (timeLeft.toFloat() / config.timeSeconds.toFloat()).coerceIn(0f, 1f)
 
+    var showGuideDialog by remember { mutableStateOf(false) }
+    if (showGuideDialog) {
+        GameGuidePagerDialog(
+            isMemory = true,
+            subtitle = UriiStrings.t("Vuốt để xem từng bước chơi", "Swipe to view each step"),
+            primaryButtonText = UriiStrings.t("Tiếp tục chơi", "Resume"),
+            primaryEnabled = true,
+            onPrimaryClick = { showGuideDialog = false },
+            onDismiss = { showGuideDialog = false }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar(
-            title = "Lật Thẻ Tìm Cặp",
+            title = UriiStrings.t("Lật Thẻ Tìm Cặp", "Memory Match"),
             onBack = onBack,
             actions = {
+                IconButton(onClick = { showGuideDialog = true }) {
+                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = UriiStrings.t("Hướng dẫn", "Guide"), tint = UriiColors.PrimaryDark)
+                }
                 IconButton(onClick = { soundOn = !soundOn }) {
                     Icon(
                         if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                        contentDescription = "Âm thanh",
+                        contentDescription = UriiStrings.t("Âm thanh", "Sound"),
                         tint = UriiColors.PrimaryDark,
                     )
                 }
                 IconButton(onClick = { restart() }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Chơi lại", tint = UriiColors.PrimaryDark)
+                    Icon(Icons.Filled.Refresh, contentDescription = UriiStrings.t("Chơi lại", "Restart"), tint = UriiColors.PrimaryDark)
                 }
             },
         )
@@ -974,6 +949,214 @@ private fun FlipMemoryCard(
                         .fillMaxSize()
                         .graphicsLayer { rotationY = 180f },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun GameGuidePagerDialog(
+    isMemory: Boolean,
+    subtitle: String? = null,
+    primaryButtonText: String = UriiStrings.t("Bắt đầu chơi", "Start Playing"),
+    primaryEnabled: Boolean = true,
+    onPrimaryClick: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val pages = remember(isMemory) {
+        if (isMemory) {
+            listOf(
+                R.drawable.guide_flip_1 to UriiStrings.t("Bước 1: Bắt đầu chơi", "Step 1: Start Playing"),
+                R.drawable.guide_flip_2 to UriiStrings.t("Bước 2: Lật thẻ tìm cặp giống nhau", "Step 2: Flip cards to match pairs"),
+                R.drawable.guide_flip_3 to UriiStrings.t("Bước 3: Ghi nhớ thẻ & dùng trợ giúp", "Step 3: Memorize & use power-ups"),
+                R.drawable.guide_flip_4 to UriiStrings.t("Bước 4: Hoàn thành & nhận thưởng xu", "Step 4: Complete & earn coins"),
+            )
+        } else {
+            listOf(
+                R.drawable.guide_catch_1 to UriiStrings.t("Bước 1: Bắt đầu chơi", "Step 1: Start Playing"),
+                R.drawable.guide_catch_2 to UriiStrings.t("Bước 2: Kéo giỏ hứng hạt nhựa", "Step 2: Move basket to catch beads"),
+                R.drawable.guide_catch_3 to UriiStrings.t("Bước 3: Ăn vật phẩm & né đá nứt", "Step 3: Grab power-ups & dodge rocks"),
+                R.drawable.guide_catch_4 to UriiStrings.t("Bước 4: Hoàn thành & nhận thưởng", "Step 4: Complete & claim rewards"),
+            )
+        }
+    }
+    val pagerState = rememberPagerState(pageCount = { pages.size })
+    val scope = rememberCoroutineScope()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = UriiColors.SurfaceCard,
+            shadowElevation = 10.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 22.dp)
+                .heightIn(max = 760.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Header
+                Column(modifier = Modifier.fillMaxWidth().background(UriiGradients.WarmCream)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(if (isMemory) R.drawable.game_icon_memory else R.drawable.game_icon_catch),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                if (isMemory) UriiStrings.t("Hướng dẫn: Lật Thẻ Tìm Cặp", "Guide: Memory Match")
+                                else UriiStrings.t("Hướng dẫn: Hứng Hạt Nhựa", "Guide: Bead Catcher"),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = UriiColors.PrimaryDark,
+                            )
+                            Text(
+                                subtitle ?: UriiStrings.t(
+                                    "Trang ${pagerState.currentPage + 1} / ${pages.size} • Vuốt để lật trang",
+                                    "Page ${pagerState.currentPage + 1} / ${pages.size} • Swipe to turn"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = UriiColors.OnSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Filled.Close, contentDescription = UriiStrings.t("Đóng", "Close"), tint = UriiColors.PrimaryDark)
+                        }
+                    }
+                    UriiCheckerboardStrip(rows = 1, squareSize = 7.dp, primaryColor = UriiColors.Primary, secondaryColor = UriiColors.Cream)
+                }
+
+                // Swipeable full-illustration guide pages
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .background(Color(0xFFFFFBF2)),
+                ) { page ->
+                    val (resId, caption) = pages[page]
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFFFFFBF2),
+                            border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Image(
+                                painter = painterResource(resId),
+                                contentDescription = caption,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(0.75f),
+                            )
+                        }
+                        Text(
+                            UriiStrings.t(
+                                "Trang ${page + 1}/${pages.size} • $caption",
+                                "Page ${page + 1}/${pages.size} • $caption"
+                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = UriiColors.PrimaryDark,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+
+                // Footer navigation bar + Start CTA
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(UriiColors.HeroCream)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        TextButton(
+                            enabled = pagerState.currentPage > 0,
+                            onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                UriiStrings.t("← Trước", "← Prev"),
+                                color = if (pagerState.currentPage > 0) UriiColors.Primary else UriiColors.OnSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            repeat(pages.size) { i ->
+                                val active = pagerState.currentPage == i
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = if (active) 20.dp else 7.dp, height = 7.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (active) UriiColors.Primary else UriiColors.OutlineVariant)
+                                        .clickable { scope.launch { pagerState.animateScrollToPage(i) } },
+                                )
+                            }
+                        }
+
+                        TextButton(
+                            enabled = pagerState.currentPage < pages.lastIndex,
+                            onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                UriiStrings.t("Tiếp →", "Next →"),
+                                color = if (pagerState.currentPage < pages.lastIndex) UriiColors.Primary else UriiColors.OnSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(0.35f),
+                        ) {
+                            Text(UriiStrings.t("Đóng", "Close"), color = UriiColors.OnSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (primaryEnabled) UriiColors.Primary else UriiColors.OutlineVariant,
+                            modifier = Modifier
+                                .weight(0.65f)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(enabled = primaryEnabled, onClick = onPrimaryClick),
+                        ) {
+                            Text(
+                                primaryButtonText,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

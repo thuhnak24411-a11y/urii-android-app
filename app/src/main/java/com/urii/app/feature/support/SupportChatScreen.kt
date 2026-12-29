@@ -609,7 +609,8 @@ private fun SupportChatContent(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (state.mode == "active") "CSKH Urii" else "Trợ lý AI Urii",
+                            text = if (state.mode == "active") com.urii.app.core.designsystem.UriiStrings.t("CSKH Urii", "Urii Support")
+                            else com.urii.app.core.designsystem.UriiStrings.t("Trợ lý AI Urii", "Urii AI Assistant"),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             color = UriiColors.PrimaryDark,
                             maxLines = 1,
@@ -617,9 +618,9 @@ private fun SupportChatContent(
                         )
                         Text(
                             text = when (state.mode) {
-                                "waiting" -> "Đang chờ nhân viên..."
-                                "active" -> "Tư vấn viên đang hỗ trợ"
-                                else -> "Sẵn sàng giải đáp 24/7"
+                                "waiting" -> com.urii.app.core.designsystem.UriiStrings.t("Đang chờ nhân viên...", "Waiting for agent...")
+                                "active" -> com.urii.app.core.designsystem.UriiStrings.t("Tư vấn viên đang hỗ trợ", "Agent is online")
+                                else -> com.urii.app.core.designsystem.UriiStrings.t("Sẵn sàng giải đáp 24/7", "Ready to help 24/7")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = UriiColors.OnSurfaceVariant,
@@ -833,8 +834,8 @@ private fun SupportChatContent(
                         onValueChange = { input = it },
                         placeholder = {
                             Text(
-                                text = "Nhập câu hỏi cho Urii...",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = com.urii.app.core.designsystem.UriiStrings.t("Nhập câu hỏi cho Urii...", "Ask Urii anything..."),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                                 color = UriiColors.OnSurfaceVariant.copy(alpha = 0.65f)
                             )
                         },

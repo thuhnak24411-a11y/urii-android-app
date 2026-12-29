@@ -395,9 +395,9 @@ fun BlogListScreen(
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar(
             title = when (mode) {
-                "saved" -> "Bài viết đã lưu"
-                "mine" -> "Blog của tôi"
-                else -> "Cộng đồng DIY"
+                "saved" -> com.urii.app.core.designsystem.UriiStrings.t("Bài viết đã lưu", "Saved Posts")
+                "mine" -> com.urii.app.core.designsystem.UriiStrings.t("Blog của tôi", "My Blogs")
+                else -> com.urii.app.core.designsystem.UriiStrings.t("Cộng đồng DIY", "DIY Community")
             },
             onBack = onBack,
             actions = {
@@ -415,7 +415,7 @@ fun BlogListScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(Icons.Filled.Add, "Viết bài", tint = UriiColors.Primary, modifier = Modifier.size(16.dp))
-                        Text("Viết bài", style = MaterialTheme.typography.labelMedium, color = UriiColors.Primary)
+                        Text(com.urii.app.core.designsystem.UriiStrings.t("Viết bài", "Post"), style = MaterialTheme.typography.labelMedium, color = UriiColors.Primary)
                     }
                 }
             }
@@ -427,8 +427,8 @@ fun BlogListScreen(
             onValueChange = { searchQuery = it },
             placeholder = {
                 Text(
-                    "Tìm bài viết, tác giả...",
-                    style = MaterialTheme.typography.bodyMedium,
+                    com.urii.app.core.designsystem.UriiStrings.t("Tìm bài viết, tác giả...", "Search posts, authors..."),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                     color = UriiColors.OnSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -472,7 +472,7 @@ fun BlogListScreen(
                         .clickable { selectedCategory = cat }
                 ) {
                     Text(
-                        text = cat,
+                        text = if (cat == "Tất cả") com.urii.app.core.designsystem.UriiStrings.t("Tất cả", "All") else cat,
                         style = MaterialTheme.typography.labelMedium,
                         color = if (selected) UriiColors.OnPrimary else UriiColors.OnSurface,
                         maxLines = 1,

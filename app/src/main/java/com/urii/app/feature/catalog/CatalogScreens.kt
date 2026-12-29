@@ -404,7 +404,11 @@ fun ProductListScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
-        UriiTopBar(title = if (favoritesOnly) "Sản phẩm yêu thích" else "Sản phẩm", onBack = onBack)
+        UriiTopBar(
+            title = if (favoritesOnly) com.urii.app.core.designsystem.UriiStrings.t("Sản phẩm yêu thích", "Wishlist")
+            else com.urii.app.core.designsystem.UriiStrings.t("Sản phẩm", "Products"),
+            onBack = onBack
+        )
 
         Row(
             modifier = Modifier
@@ -418,7 +422,7 @@ fun ProductListScreen(
                 onValueChange = viewModel::setSearch,
                 placeholder = {
                     Text(
-                        "Tìm sản phẩm...",
+                        com.urii.app.core.designsystem.UriiStrings.t("Tìm sản phẩm...", "Search products..."),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                         color = UriiColors.OnSurfaceVariant,
                         maxLines = 1,
@@ -429,7 +433,7 @@ fun ProductListScreen(
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.setSearch("") }) {
-                            Icon(Icons.Filled.Close, "Xóa", tint = UriiColors.OnSurfaceVariant)
+                            Icon(Icons.Filled.Close, com.urii.app.core.designsystem.UriiStrings.t("Xóa", "Clear"), tint = UriiColors.OnSurfaceVariant)
                         }
                     }
                 },

@@ -460,7 +460,7 @@ internal fun HomeScreenContent(
                 onValueChange = onSearchChange,
                 placeholder = {
                     Text(
-                        "Tìm hạt ủi, kit DIY, map...",
+                        com.urii.app.core.designsystem.UriiStrings.t("Tìm hạt ủi, kit DIY, map...", "Search beads, DIY kits, maps..."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = UriiColors.OnSurfaceVariant,
                         maxLines = 1,
@@ -479,7 +479,7 @@ internal fun HomeScreenContent(
                         IconButton(onClick = { onSearchChange("") }) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Xóa tìm kiếm",
+                                contentDescription = com.urii.app.core.designsystem.UriiStrings.t("Xóa tìm kiếm", "Clear search"),
                                 tint = UriiColors.OnSurfaceVariant
                             )
                         }
@@ -973,7 +973,7 @@ private fun HeroBannerCarousel(
                     modifier = Modifier
                         .fillMaxWidth()
                         .wrapContentHeight()
-                        .background(Brush.horizontalGradient(listOf(slide.gradientStart, slide.gradientEnd)))
+                        .background(com.urii.app.core.designsystem.UriiGradients.BrandRed)
                 ) {
                     val bgRes = when (page) {
                         0 -> R.drawable.bg_character_1
@@ -987,20 +987,20 @@ private fun HeroBannerCarousel(
                         alignment = Alignment.CenterEnd,
                         modifier = Modifier.matchParentSize()
                     )
-                    // Soft left gradient scrim keeps title/CTA crystal clear over the character art
+                    // Smooth brand-red gradient fading open to the right over character art
                     Box(
                         modifier = Modifier
                             .matchParentSize()
                             .background(
                                 Brush.horizontalGradient(
-                                    0.0f to Color(0xF5FFFAF0),
-                                    0.52f to Color(0xD8FFF0C2),
-                                    0.78f to Color.Transparent,
-                                    1.0f to Color.Transparent
+                                    0.0f to Color(0xF57D1018),
+                                    0.42f to Color(0xE0A8000A),
+                                    0.72f to Color(0x55B20D16),
+                                    1.0f to Color(0x187D1018)
                                 )
                             )
                     )
-                    // Natural height layout — never squishes CTA even at large system font scale
+                    // Natural height layout — crisp cream/white copy over deep brand red
                     Column(
                         modifier = Modifier
                             .fillMaxWidth(0.67f)
@@ -1008,13 +1008,13 @@ private fun HeroBannerCarousel(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = UriiColors.SurfaceCard.copy(alpha = 0.9f),
-                            border = BorderStroke(0.8.dp, UriiColors.Primary.copy(alpha = 0.25f))
+                            color = Color(0xFFFFF0C2).copy(alpha = 0.96f),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.4f))
                         ) {
                             Text(
                                 text = slide.badge,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = UriiColors.Primary,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFF7D1018),
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
@@ -1027,7 +1027,7 @@ private fun HeroBannerCarousel(
                                 fontSize = 17.sp,
                                 lineHeight = 22.sp
                             ),
-                            color = UriiColors.PrimaryDark,
+                            color = Color.White,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1038,14 +1038,14 @@ private fun HeroBannerCarousel(
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp
                             ),
-                            color = UriiColors.OnSurfaceVariant,
+                            color = Color(0xFFFFF3D4),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Surface(
                             shape = RoundedCornerShape(24.dp),
-                            color = UriiColors.Primary,
+                            color = Color(0xFFFFF8E8),
                             modifier = Modifier
                                 .heightIn(min = 42.dp)
                                 .clip(RoundedCornerShape(24.dp))
@@ -1059,17 +1059,17 @@ private fun HeroBannerCarousel(
                                 Text(
                                     text = slide.cta,
                                     style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = UriiColors.OnPrimary,
+                                    color = Color(0xFF7D1018),
                                     maxLines = 1,
                                     softWrap = false
                                 )
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = null,
-                                    tint = UriiColors.OnPrimary,
+                                    tint = Color(0xFF7D1018),
                                     modifier = Modifier.requiredSize(16.dp)
                                 )
                             }
