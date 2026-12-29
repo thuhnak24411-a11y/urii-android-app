@@ -1,10 +1,10 @@
-# Urii Android App
+# Urii Shopping — Android App & Báo Cáo Bàn Giao
 
-**Urii — Ủi cả thế giới** là ứng dụng thương mại điện tử Android dành cho hạt nhựa ủi Perler Beads, kit DIY thủ công, thư viện map mẫu, đặt làm theo yêu cầu và công cụ Pixel Studio.
+**Urii — Ủi cả thế giới** là ứng dụng thương mại điện tử Android dành cho hạt nhựa ủi Perler Beads, kit DIY thủ công, thư viện map mẫu, công cụ chuyển ảnh thành map hạt ủi, đặt làm theo yêu cầu, cộng đồng Blog, AI Chatbot và mini-game tích lũy **Xu Urii**.
 
 Repository này hoàn toàn **độc lập**, gồm 2 phần tách biệt:
-- **`:app`** — Ứng dụng Android (Kotlin + Jetpack Compose).
-- **`backend/`** — Bản sao độc lập Backend Node.js / Express + MongoDB Atlas + Socket.IO (không nằm trong Gradle build của Android, được triển khai trực tiếp lên **Railway**).
+- **`:app`** — Ứng dụng Android (Kotlin + Jetpack Compose, xuất APK tên **`UriiShopping-debug.apk`**).
+- **`backend/`** — Bản sao độc lập Backend Node.js / Express 5 + MongoDB Atlas + Socket.IO (không nằm trong Gradle build của Android, triển khai trực tiếp lên **Railway**).
 
 ---
 
@@ -13,253 +13,235 @@ Repository này hoàn toàn **độc lập**, gồm 2 phần tách biệt:
 - **Railway Project Dashboard:** https://railway.com/project/e8e82456-ddb2-41ec-8f03-d693324802a6
 - **Production Backend URL (HTTPS):** `https://urii-android-app-production.up.railway.app`
 - **Healthcheck:** `https://urii-android-app-production.up.railway.app/?health=true`
-- **Logo tĩnh trên Backend:**
+- **Ảnh tĩnh trên Backend:**
   - `https://urii-android-app-production.up.railway.app/images/Urii-Logo.png`
   - `https://urii-android-app-production.up.railway.app/images/Logo.png`
+- **APK Debug đầu ra:** `app/build/outputs/apk/debug/UriiShopping-debug.apk`
 
 ---
 
-## Tính năng chính
+## 1. Công nghệ đã sử dụng
 
-- **Tài khoản & Xác thực:**
-  - Đăng ký/đăng nhập Email, xác thực OTP 6 chữ số (hạn 60 giây), quên mật khẩu & đặt lại mật khẩu.
-  - **Đăng nhập Google** hai lớp: ưu tiên native `AuthorizationClient` (`access_token`); nếu máy thiếu SHA-1 / gặp `DEVELOPER_ERROR` (mã `10`), mã `16` hoặc chưa có tài khoản Google trên Play Services thì **tự động chuyển sang trình duyệt (Chrome Custom Tabs)** qua Railway (`GET /api/auth/oauth/google?client=android&select=1` → deep link `urii://oauth/callback` → đổi ticket dùng 1 lần qua `POST /api/auth/oauth/mobile/exchange`).
-  - **Đăng nhập Facebook** trực tiếp trong dialog WebView nội bộ (`GET /api/auth/oauth/facebook` → đọc `#oauth-payload` từ callback HTTPS trên Railway).
-  - **Đổi tài khoản sau khi đăng xuất:** tự gọi `clearToken` + `revokeAccess` cho Google và xóa sạch cookie/storage WebView cho Facebook để lần đăng nhập sau luôn chọn lại tài khoản khác thay vì tự động vào tài khoản cũ.
-  - Quản lý hồ sơ, sổ địa chỉ, thông báo, voucher và đánh giá.
-- **Mua sắm & Thanh toán:** Trang chủ hiện đại (Adaptive Floating Bottom Navigation 5 tab, Hero Carousel, Quick Actions, Danh mục, Sản phẩm nổi bật, Map mẫu nổi bật), yêu thích, giỏ hàng, đặt hàng, thanh toán COD & VietQR tự động, theo dõi trạng thái đơn hàng realtime.
-- **Map mẫu & Sáng tạo:** Thư viện map mẫu theo độ khó, lưu/đổi tên map, chuyển ảnh thành map Perler Beads, xuất PDF, Pixel Studio (Room local database) và đặt hàng theo yêu cầu (Custom Order).
-- **Cộng đồng & Hỗ trợ:** Blog DIY, bình luận/phản hồi/reaction, chat hỗ trợ AI & CSKH realtime qua Socket.IO.
+### Android (`:app`) — từ `gradle/libs.versions.toml` & `app/build.gradle.kts`
+| Hạng mục | Công nghệ / Thư viện | Phiên bản |
+| --- | --- | --- |
+| Ngôn ngữ & Build | Kotlin, AGP, KSP | Kotlin `2.2.10`, AGP `9.5.3`, KSP `2.2.10-2.0.2` |
+| SDK | `minSdk = 26` (Android 8.0), `compileSdk = 37`, `targetSdk = 37` | `versionName = 0.1.0` |
+| Giao diện | Jetpack Compose (BOM `2026.02.01`), Material 3, Edge-to-Edge, `material-icons-extended` (`1.7.8`), font **Be Vietnam Pro / Nunito** | Compose Material 3 |
+| Hệ thống màu & Theme | Cute Handmade – Retro Checkerboard – Warm & Playful (chế độ **Sáng** mặc định & **Tối** tông ấm) | `core/designsystem/Color.kt`, `Theme.kt` |
+| Điều hướng & Kiến trúc | MVVM, Repository + cache in-memory, `navigation-compose` (`2.9.6`), `lifecycle` (`2.9.4`) | Kotlin Coroutines `1.9.0` |
+| Dependency Injection | Dagger Hilt (`2.59.2`), `hilt-navigation-compose` (`1.3.0`) | Hilt + KSP |
+| Kết nối API & Ảnh | Retrofit (`2.11.0`), OkHttp (`4.12.0`), Kotlinx Serialization (`1.7.3`), Coil 3 (`3.2.0`) | OkHttp disk cache + `encodeDefaults = true` |
+| Realtime | Socket.IO Client (`2.1.2`) | Namespace `/user` |
+| Lưu trữ cục bộ | Room (`2.8.1`), DataStore Preferences (`1.1.7`), `security-crypto` (`1.1.0-alpha07`), SharedPreferences (`commit = true` cho Xu/Ảnh bìa/Cài đặt) | Multi-user keyed prefs |
+| Xác thực Google | Google Play Services Auth (`22.0.0`), Credential Manager (`1.5.0`), `googleid` (`1.1.1`) + Chrome Custom Tabs fallback | 2 lớp Native + Web OAuth |
+
+### Backend (`backend/`) — từ `backend/package.json`
+| Hạng mục | Công nghệ / Thư viện | Phiên bản |
+| --- | --- | --- |
+| Runtime & Web | Node.js (`>=22.0.0`), Express | Express `^5.3.0` |
+| Cơ sở dữ liệu | MongoDB Atlas + Mongoose | Mongoose `^9.11.2` |
+| Realtime & Upload ảnh | Socket.IO (`^4.8.4`), Sharp (`^0.35.5` — xử lý ảnh/upload) | Lưu fallback MongoDB `UploadedImage` |
+| Xác thực & Bảo mật | JWT (`jsonwebtoken ^9.0.3`), `bcryptjs ^3.0.3`, `cors ^2.8.6`, `dotenv ^18.0.8` | HTTPS + Token |
+| Email OTP | Google Apps Script Web App (HTTPS 443) → Gmail REST API (HTTPS 443) → Nodemailer (`^10.4.0`, SMTP fallback local) | `backend/services/emailService.js` |
+| Tiện ích dữ liệu | `xlsx` (`0.20.3`), `yauzl` (`^3.4.0`) | Import/export dữ liệu |
 
 ---
 
-## Công nghệ sử dụng
+## 2. Danh sách API & dịch vụ cần cấu hình kèm file liên quan
 
-### Android (`:app`)
-- **UI:** Jetpack Compose, Material 3, Edge-to-Edge, font **Nunito** bo tròn (hỗ trợ đầy đủ tiếng Việt)
-- **Màu thương hiệu chính:** Đỏ đô `#840001`, Hồng kem `#FFEDEA`, Kem sáng `#FFFAF8`, Kem vàng `#FDEDBF` (chi tiết tại `app/src/main/java/com/urii/app/core/designsystem/Color.kt`)
-- **Kiến trúc & DI:** MVVM, Repository + cache in-memory (TTL 60s), Hilt, KSP
-- **Mạng & Realtime:** Retrofit, OkHttp (disk cache 10MB), Kotlinx Serialization, Coil 3, Socket.IO v4 (`/user`)
-- **Lưu trữ & Xác thực:** Room, DataStore Preferences, EncryptedSharedPreferences (`security-crypto`), Google Play Services Auth (`play-services-auth`)
-- **Cấu hình SDK:** `minSdk = 26`, `targetSdk = 37`, `compileSdk = 37`, JVM 17
+> **Nguyên tắc bảo mật:** Không lưu secret thật trong Git. Trên máy local dùng `local.properties` và `backend/.env` (đã `.gitignore`). Trên Production dùng **Railway → Service → Variables → Raw Editor**.
 
-### Backend độc lập (`backend/`)
-- Node.js (`>=22.0.0`), Express 5, Mongoose / MongoDB Atlas, Socket.IO v4, Nodemailer, JWT
+| Dịch vụ / API | Biến môi trường cần cấu hình | Bắt buộc | File sử dụng (Backend / Android) |
+| --- | --- | --- | --- |
+| **MongoDB Atlas** | `MONGO_URI` | Có | `backend/config/db.js` (hoặc `backend/index.js`), `backend/.env.example` |
+| **JWT & Core Server** | `JWT_SECRET`, `NODE_ENV`, `CORS_ORIGINS`, `OAUTH_FRONTEND_ORIGIN`, `ALLOW_PUBLIC_USER_READS` | Có | `backend/app.js`, `backend/controllers/authController.js`, `backend/.env.example` |
+| **Backend Base URL (Android)** | `URII_DEBUG_API_BASE_URL`, `URII_STAGING_API_BASE_URL`, `URII_RELEASE_API_BASE_URL` | Mặc định đã trỏ Railway | `local.properties.example`, `app/build.gradle.kts`, `app/src/main/java/com/urii/app/core/network/NetworkModule.kt` |
+| **Google OAuth (Đăng nhập Google)** | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CALLBACK_URL`, *(Android tùy chọn: `URII_GOOGLE_WEB_CLIENT_ID`)* | Có (nếu dùng Google Login) | `backend/controllers/authController.js`, `backend/utils/oauthProviders.js`, `backend/routes/authRoutes.js`, `app/src/main/java/com/urii/app/feature/auth/GoogleCredentialHelper.kt` |
+| **Facebook OAuth (Đăng nhập Facebook)** | `FACEBOOK_OAUTH_CLIENT_ID`, `FACEBOOK_OAUTH_CLIENT_SECRET`, `FACEBOOK_OAUTH_CALLBACK_URL`, `FACEBOOK_GRAPH_VERSION` | Có (nếu dùng Facebook Login) | `backend/controllers/authController.js`, `backend/utils/oauthProviders.js`, `app/src/main/java/com/urii/app/feature/auth/FacebookOAuthDialog.kt` |
+| **Email OTP (Apps Script / Gmail API / SMTP)** | Ưu tiên 1 (Railway): `EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_FROM_NAME`<br>Ưu tiên 2 (Gmail REST): `EMAIL_USER`, `GMAIL_REFRESH_TOKEN`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`<br>Ưu tiên 3 (Local SMTP): `EMAIL_APP_PASSWORD`, `SMTP_HOST`, `SMTP_PORT` | Có (để gửi OTP & quên mật khẩu) | `backend/services/emailService.js`, `backend/controllers/authController.js`, `backend/.env.example` |
+| **AI Support Chat (Gemini)** | `GEMINI_API_KEY` | Tùy chọn (có fallback trả lời) | `backend/routes/chatRoutes.js`, `backend/controllers/chatController.js`, `app/src/main/java/com/urii/app/feature/support/SupportChatScreen.kt` |
+| **VietQR / SePay Webhook** | `SEPAY_WEBHOOK_API_KEY`, `SEPAY_WEBHOOK_SECRET`, `SEPAY_WEBHOOK_TOLERANCE_SECONDS`, `PAYMENT_QR_BANK_CODE`, `PAYMENT_QR_ACCOUNT_NUMBER`, `PAYMENT_QR_ACCOUNT_NAME`, `PAYMENT_QR_TEMPLATE` | Tùy chọn (khi bật tự động đối soát QR) | `backend/routes/webhookRoutes.js`, `backend/services/paymentService.js`, `backend/services/paymentLifecycleService.js`, `app/src/main/java/com/urii/app/feature/commerce/CartCheckoutScreens.kt` |
+| **Seed Admin (tùy chọn)** | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME` | Tùy chọn | `backend/seedAdmin.js`, `backend/.env.example` |
+| **Release Signing Keystore** | `storeFile`, `storePassword`, `keyAlias`, `keyPassword` *(hoặc `URII_KEYSTORE_*`)* | Khi build Release | `keystore.properties.example`, `app/build.gradle.kts` |
+
+### Danh sách 22 nhóm REST API Backend (`backend/app.js` & `backend/routes/`)
+| Nhóm API | Route prefix | File route |
+| --- | --- | --- |
+| Xác thực & OAuth & OTP | `/api/auth` | `backend/routes/authRoutes.js` |
+| Người dùng & Hồ sơ (Avatar/Cover/Bio) | `/api/users`, `/api/user` | `backend/routes/userRoutes.js` |
+| Sản phẩm & Danh mục | `/api/products`, `/api/categories` | `backend/routes/productRoutes.js`, `categoryRoutes.js` |
+| Sản phẩm yêu thích | `/api/liked-products` | `backend/routes/likedProductRoutes.js` |
+| Giỏ hàng | `/api/cart` | `backend/routes/cartRoutes.js` |
+| Đơn hàng (Hủy, Trả hàng, Hoàn xu, Địa chỉ) | `/api/orders`, `/api/order` | `backend/routes/orderRoutes.js` |
+| Đánh giá sản phẩm | `/api/reviews` | `backend/routes/reviewRoutes.js` |
+| Đặt làm theo yêu cầu (Custom Order) | `/api/custom-orders` | `backend/routes/customOrderRoutes.js` |
+| Voucher & Kho voucher người dùng | `/api/vouchers`, `/api/user-vouchers`, `/api/saved-vouchers` | `voucherRoutes.js`, `userVoucherRoutes.js`, `savedVoucherRoutes.js` |
+| Thư viện map mẫu & Map đã lưu | `/api/gallery`, `/api/maps`, `/api/saved-maps` | `galleryRoutes.js`, `savedMapRoutes.js` |
+| Blog, Bình luận & Lượt thích | `/api/blogs`, `/api/comments`, `/api/liked-blogs` | `blogRoutes.js`, `commentRoutes.js`, `likedBlogRoutes.js` |
+| Upload & Lưu trữ ảnh | `/api/upload`, `/api/uploads`, `/images/uploads/*` | `backend/routes/uploadRoutes.js` |
+| Xu Urii, Điểm danh & Thưởng game | `/api/rewards` | `backend/routes/rewardsRoutes.js` |
+| Chat hỗ trợ AI & CSKH | `/api/chat`, `/api/chatbot` | `backend/routes/chatRoutes.js` |
+| Thông báo | `/api/notifications` | `backend/routes/notificationRoutes.js` |
+| Webhook thanh toán & Dashboard | `/api/webhooks`, `/api/dashboard` | `webhookRoutes.js`, `dashboardRoutes.js` |
 
 ---
 
-## Cấu trúc thư mục
+## 3. Xem & sao chép biến môi trường (`.env`) từ Railway
+
+1. Mở Railway Project: https://railway.com/project/e8e82456-ddb2-41ec-8f03-d693324802a6
+2. Bấm vào **service** **`urii-android-app`**.
+3. Chọn tab **`Variables`**.
+4. Bấm nút **`Raw Editor`**.
+5. **Sao chép** toàn bộ nội dung để xem mã cấu hình hoặc dán vào file `backend/.env` cục bộ khi chạy Backend trên máy cá nhân.
+   - Nếu chỉnh sửa biến trên Railway, bấm **`Deploy`** ở góc dưới phải (*Staged | Deploy*) để server khởi động lại với cấu hình mới.
+   - Tuyệt đối **không** commit `backend/.env` hoặc chia sẻ giá trị khóa bí mật lên GitHub/nhóm chat công khai.
+
+---
+
+## 4. Kết quả bàn giao — Các chức năng đã hoàn thiện
+
+### A. Xác thực & Chào mừng (`feature/splash/`, `feature/auth/`)
+- **Splash & Welcome Screen:** Tối ưu bố cục vừa màn hình (không cần cuộn vẫn thấy nút Đăng nhập/Đăng ký), 3 thẻ giới thiệu minh họa mới, logo và nhận diện Urii nổi bật.
+- **Đăng nhập / Đăng ký / OTP:** Email + mật khẩu, OTP 6 số (60s), quên & đặt lại mật khẩu, cảnh báo lỗi ngay dưới từng ô nhập liệu.
+- **Google Sign-In 2 lớp** (`GoogleCredentialHelper.kt`): Ưu tiên native `AuthorizationClient`; nếu thiếu SHA-1 / lỗi `DEVELOPER_ERROR` thì tự mở Chrome Custom Tabs qua Railway (`/api/auth/oauth/google` → `urii://oauth/callback` → `/api/auth/oauth/mobile/exchange`).
+- **Facebook Sign-In** (`FacebookOAuthDialog.kt`): WebView nội bộ qua callback HTTPS trên Railway.
+- **Đổi tài khoản sau đăng xuất:** Xóa token Google (`clearToken`/`revokeAccess`) và cookie WebView Facebook để luôn chọn lại tài khoản khác; có popup xác nhận khi đăng xuất/xóa dữ liệu.
+
+### B. Trang chủ, Tìm kiếm & Danh mục (`feature/home/`, `feature/search/`, `feature/catalog/`)
+- **Home Screen** (`HomeScreen.kt`): Hero Carousel với nền gradient đỏ thương hiệu phủ lên ảnh nhân vật (`bg_character_1/2/3`), lối tắt nhanh, danh mục, sản phẩm & map mẫu nổi bật, popup điểm danh nhận Xu Urii hằng ngày (nút `X` đóng).
+- **Tìm kiếm toàn cục** (`GlobalSearchScreen.kt`): Chỉ lưu & hiển thị từ khóa tìm kiếm gần đây của người dùng (không gợi ý từ khóa cứng), lọc `Tất cả` / `Sản phẩm` / `Map mẫu`, hỗ trợ song ngữ Việt / Anh.
+- **Danh sách & Chi tiết sản phẩm** (`CatalogScreens.kt`):
+  - Popup lọc theo danh mục, giá và **đánh giá sao** (kế thừa từ web).
+  - Giao diện chi tiết sản phẩm kiểu Shopee: thanh trên có tìm kiếm/giỏ hàng/home, phóng to ảnh sản phẩm, thanh dưới có icon chat chatbot + thêm giỏ + mua ngay, danh sách đánh giá (avatar, ảnh/video, thích đánh giá), gợi ý sản phẩm tương tự.
+
+### C. Giỏ hàng, Thanh toán, Xu Urii & Đơn hàng (`feature/commerce/`)
+- **Giỏ hàng** (`CartCheckoutScreens.kt`): Bấm vào sản phẩm xem chi tiết, thanh tiến trình Freeship, chọn/bỏ chọn sản phẩm.
+- **Thanh toán kiểu Shopee** (`CartCheckoutScreens.kt`):
+  - Chọn địa chỉ đã lưu / thêm địa chỉ mới, bỏ nhãn thừa *"Yêu thích / Urii Handmade Store"*, mục **Voucher của tôi** rõ ràng.
+  - **Áp dụng Xu Urii khi thanh toán (1 xu = 1₫):** Nút gạt bật/tắt giống Shopee ngay dưới *Voucher của tôi*; cho dùng tối đa bằng số xu hiện có **nhưng dừng đúng ở mức đơn còn `0₫`**. Khi `0 xu` hoặc đơn đã `0₫` hiển thị mờ *"Không thể sử dụng Xu"*.
+  - Backend (`backend/models/Order.js`, `backend/controllers/orderController.js`) tự kiểm tra số dư `User.coins` thật trong MongoDB, trừ xu nguyên tử (atomic), lưu `coinsUsed`/`coinDiscount`/`coinsRefunded`, tự đánh dấu *Đã thanh toán bằng Xu Urii* khi đơn `0₫` (bỏ qua quét QR), và **tự hoàn xu** nếu hủy đơn chờ xác nhận.
+  - Hỗ trợ **COD** và **chuyển khoản VietQR** (mã QR cố định theo cấu hình).
+- **Đơn hàng & Chi tiết đơn hàng** (`OrdersScreens.kt`):
+  - Bấm sản phẩm trong đơn xem chi tiết, số lượng góc phải trên thẻ, đổi địa chỉ từ sổ địa chỉ.
+  - Kế thừa đầy đủ logic web: **Popup Hủy đơn hàng** (7 lý do chuẩn web, bắt buộc ghi chú với `CANCEL_OTHER`) và **Popup Trả hàng / Hoàn tiền 2 bước** (chọn tình huống → 6 lý do chuẩn web, mô tả & upload ảnh minh chứng).
+
+### D. Sáng tạo, Thư viện Map, Tạo Map từ ảnh & Đặt làm theo yêu cầu (`feature/create/`, `feature/maps/`, `feature/customorder/`)
+- **Không gian sáng tạo** (`CreateHubScreen.kt`): Lối tắt tới thư viện map, tạo map từ ảnh, đặt theo yêu cầu và Urii Game (hỗ trợ tiếng Anh).
+- **Thư viện Map mẫu & Chi tiết** (`MapsScreens.kt`): Tìm kiếm trực tiếp, phóng to ảnh map, nút **"Xem hướng dẫn"** mở popup 4 trang vuốt lật (`InAppMapGuideDialog` kèm ảnh minh họa `guide_step_1/2/3.webp`).
+- **Tạo Map từ ảnh** (`MapsScreens.kt`, `BeadPaletteData.kt`): Đọc file ảnh ổn định (`UriiImageDecoder`), giữ nguyên map đã tạo khi chuyển màn hình (`CreateMapSessionCache`), popup giới thiệu, gợi ý mã màu Perler & sản phẩm hạt màu tương ứng (ưu tiên sản phẩm có sẵn).
+- **Đặt làm theo yêu cầu** (`CustomOrderScreens.kt`): Tên thuần Việt, popup giới thiệu quy trình, hàng nhập Rộng × Cao kèm chọn đơn vị, dropdown chọn loại hạt (3 kích thước `2.6mm`, `5mm`, `10mm` × 4 hãng `MARD`, `Artkal`, `Perler`, `Hama`), lịch sử đặt hiển thị đầy đủ ảnh.
+
+### E. Urii Game & Hệ thống Xu Urii (`feature/pixelstudio/`, `core/datastore/UriiRewardsStore.kt`)
+- **Urii Game Hub** (`UriiGameScreen.kt`): Logo sạch không viền vuông, tag tách riêng, giới hạn lượt chơi/ngày, thưởng xu tăng dần theo cấp độ, nhạc nền `bgm_game.mp3` chỉ phát khi vào chơi.
+- **2 Mini-Game hoàn chỉnh:**
+  1. **Lật Thẻ Tìm Cặp** (`UriiGameScreen.kt`): Thẻ mặt trước logo Urii, mặt sau sticker/mascot, tính giờ, hiệu ứng, âm thanh, gợi ý/xáo bài, nhiều cấp độ.
+  2. **Hứng Hạt Nhựa** (`CatchBeadsGameScreen.kt`): Cây hạt, chùm hạt, hạt đơn, vật phẩm hỗ trợ (Ngôi sao, Đồng hồ thêm giờ, Nam châm, Xu x2), né đá nứt, giỏ đầy dần, hiệu ứng mượt trên GPU (`graphicsLayer`).
+- **Popup hướng dẫn lật trang 4 bước** (`GameGuidePagerDialog`): Tích hợp 8 ảnh hướng dẫn (`guide_flip_1..4.webp`, `guide_catch_1..4.webp`), mở khi chọn game ở Hub hoặc bấm nút **`?`** trong khi đang chơi (tự tạm dừng game Hứng Hạt Nhựa).
+
+### F. Cộng đồng Blog & AI Chatbot (`feature/blog/`, `feature/support/`)
+- **Blog cộng đồng** (`BlogScreens.kt`): Thanh tìm kiếm, lọc danh mục, phóng to ảnh bài viết, trình soạn thảo viết bài có xem trước ảnh bìa, thanh tổng hợp tương tác (icon mắt lượt xem, like, bình luận, popup ai đã like), **bình luận phân cấp kiểu Facebook**, lọc bình luận (mặc định mới nhất trước, tô nền vàng bình luận vừa gửi), chặn ngôn từ nhạy cảm, gửi & hiển thị **bộ sticker Urii**, bấm avatar xem popup trang cá nhân thành viên.
+- **AI Chatbot & CSKH** (`SupportChatScreen.kt`): Kế thừa chatbot web, sửa vùng nhập tin nhắn luôn nhìn thấy chữ đang gõ, lưu lịch sử phiên chat cũ, icon `urii_mascot_face`, hỗ trợ tiếng Anh.
+
+### G. Tài khoản, Cài đặt, Thông báo, Voucher, About & Chính sách (`feature/account/`)
+- **Trang Tài khoản (`AccountHubScreen`):** Thẻ hồ sơ đặt `bg_character_4` góc phải dưới; thẻ **Xu Urii** nổi bật với `ic_urii_coin` mờ góc phải dưới và chú thích xuống dòng rõ ràng.
+- **Trang cá nhân (`ProfileEditScreen`):** Giao diện như mạng xã hội, xem/phóng to & đổi ảnh đại diện + **ảnh bìa lưu đồng bộ theo từng `userId`** (`UriiSettingsStore.kt` với `commit = true`), sửa lỗi validation giới tính và URL ảnh đại diện.
+- **Sổ địa chỉ (`AddressBookScreen`):** Tự nạp cả địa chỉ đã dùng trong thanh toán/đơn hàng cũ, thêm/xóa địa chỉ (có popup cảnh báo).
+- **Voucher của tôi (`VoucherTicketCard.kt`):** Dạng thẻ ticket nhỏ gọn, phân biệt màu voucher đã nhận / chưa nhận, kho voucher của bạn nằm trên cùng, bấm xem điều kiện chi tiết.
+- **Đánh giá của tôi & Thông báo:** Đơn chưa đánh giá bấm mở chi tiết đơn; thông báo phân loại 7 tab, nhấn vào điều hướng thẳng tới trang tương ứng.
+- **Cài đặt (`SettingsScreen.kt`):** Chế độ **Sáng** (mặc định) / **Tối** (tông ấm), chuyển đổi ngôn ngữ **Tiếng Việt / English** (`UriiStrings.kt` áp dụng cho toàn bộ màn hình chính, tìm kiếm, Blog, Không gian sáng tạo, Chatbot, Game, About, Chính sách & Tài khoản), âm thanh game, xóa tài khoản.
+- **Giới thiệu (`AboutScreen`) & Chính sách (`PoliciesScreen`):** Tách riêng 2 trang kế thừa web; trang About dùng nền `bg_character_2` phủ đỏ thương hiệu và thiết kế lại 3 thẻ tròn *"Ý nghĩa tên gọi \"Urii\""* (`Ủi`, `우리`, `♥`); trang Chính sách có 6 tab đầy đủ song ngữ Việt / Anh.
+
+---
+
+## 5. Hướng dẫn cài đặt & chạy dự án
+
+### Yêu cầu
+- Android Studio mới nhất (JDK đi kèm Android Studio)
+- Thiết bị thật hoặc Emulator Android 8.0 (API 26) trở lên
+- *(Chỉ khi chạy Backend local)* Node.js `>= 22.0.0`
+
+### Chạy ứng dụng Android
+1. `git clone` repository về máy và mở bằng **Android Studio**.
+2. Android Studio tự tạo `local.properties` chứa `sdk.dir`. Mặc định cả 3 bản `debug`, `staging`, `release` đều kết nối tới **Railway HTTPS Production**.
+3. Bấm **Run** hoặc build APK bằng lệnh:
+   ```powershell
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   .\gradlew.bat :app:assembleDebug
+   ```
+   APK xuất ra tại: `app/build/outputs/apk/debug/UriiShopping-debug.apk`.
+
+### *(Tùy chọn)* Chạy Backend cục bộ
+```powershell
+cd backend
+copy .env.example .env    # Dán biến từ Railway -> Variables -> Raw Editor
+npm install
+npm run dev               # Chạy cổng 3002
+```
+Sau đó thêm vào `local.properties` (không commit):
+```properties
+URII_DEBUG_API_BASE_URL=http://10.0.2.2:3002/
+# Hoặc IP LAN máy tính khi test trên điện thoại thật:
+# URII_DEBUG_API_BASE_URL=http://<IP_LAN_MAY_TINH>:3002/
+```
+
+---
+
+## 6. Cấu trúc thư mục chính
 
 ```text
 urii-android-app/
-├── app/                         # Module Android chính (:app)
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/urii/app/
-│       │   │   ├── core/        # Common, DataStore, DesignSystem, Navigation, Network
-│       │   │   ├── data/        # Retrofit APIs, DTOs, Repository
-│       │   │   ├── di/          # Hilt modules
-│       │   │   ├── domain/      # Models, Repository interfaces, Validators
-│       │   │   └── feature/     # auth, home, catalog, create, maps, commerce, blog, account, support, pixelstudio, splash
-│       │   └── res/             # Font Nunito, drawables (logo, Google/Facebook vector, Hero banner), strings, themes
-│       └── debug/res/xml/       # network_security_config cho phép HTTP khi dev local
-├── backend/                     # Backend Node.js/Express độc lập (deploy Railway)
-│   ├── config/
-│   ├── controllers/
-│   ├── data/
-│   ├── middleware/
-│   ├── models/
-│   ├── public/images/           # Chứa Logo.png, Urii-Logo.png và ảnh tĩnh
-│   ├── routes/
-│   ├── services/
-│   ├── test/
-│   ├── utils/
-│   ├── .env.example             # Mẫu biến môi trường (không chứa secret thật)
-│   ├── .node-version            # Cố định Node 22 cho Railway/sharp
-│   ├── app.js
-│   ├── index.js
-│   ├── package.json
-│   └── railway.toml
-├── gradle/libs.versions.toml    # Version catalog
-├── local.properties.example     # Mẫu cấu hình cục bộ (tùy chọn)
-└── keystore.properties.example  # Mẫu cấu hình ký bản Release
+├── app/
+│   ├── build.gradle.kts                   # SDK 37, archivesName=UriiShopping, BuildConfig
+│   └── src/main/
+│       ├── java/com/urii/app/
+│       │   ├── core/                      # datastore (Session/Settings/Rewards), designsystem (Color/Theme/UriiStrings/Dialogs), network
+│       │   ├── data/                      # UriiApi.kt, UriiModels.kt, UriiRepository.kt
+│       │   ├── di/                        # Hilt modules
+│       │   └── feature/
+│       │       ├── splash/                # SplashScreen.kt
+│       │       ├── auth/                  # Welcome, Login, Register, OTP, ForgotPassword, Google/Facebook
+│       │       ├── home/                  # HomeScreen.kt
+│       │       ├── search/                # GlobalSearchScreen.kt
+│       │       ├── catalog/               # CatalogScreens.kt (Danh sách, Lọc, Chi tiết Shopee)
+│       │       ├── commerce/              # CartCheckoutScreens.kt (Xu Urii, VietQR), OrdersScreens.kt (Hủy/Trả hàng web)
+│       │       ├── create/                # CreateHubScreen.kt
+│       │       ├── maps/                  # MapsScreens.kt, BeadPaletteData.kt
+│       │       ├── customorder/           # CustomOrderScreens.kt
+│       │       ├── pixelstudio/           # UriiGameScreen.kt, CatchBeadsGameScreen.kt, PixelStudioScreen.kt
+│       │       ├── blog/                  # BlogScreens.kt
+│       │       ├── support/               # SupportChatScreen.kt
+│       │       └── account/               # AccountScreens.kt (Hub, Profile, Address, Reviews, Notif, About, Policies), SettingsScreen.kt, VoucherTicketCard.kt
+│       └── res/drawable-nodpi/            # Logo, mascot, bg_character_1..4, ic_urii_coin, guide_step_1..3, guide_flip_1..4, guide_catch_1..4, stickers
+├── backend/                               # Node.js / Express 5 độc lập (deploy Railway)
+│   ├── app.js, index.js, package.json, .env.example
+│   ├── models/                            # User, Product, Order (có coinsUsed/coinDiscount/coinsRefunded), Blog, Review, UploadedImage...
+│   ├── controllers/                       # auth, order, cart, rewards, blog, review, chat...
+│   ├── routes/                            # 22 file route REST API
+│   └── services/                          # emailService.js, paymentService.js, paymentLifecycleService.js
+├── local.properties.example
+├── keystore.properties.example
+└── gradle/libs.versions.toml
 ```
 
 ---
 
-## Chạy nhanh trên bất kỳ máy nào (không cần Backend local)
+## 7. Xử lý lỗi thường gặp trên Railway
 
-### 1. Yêu cầu
-- Android Studio mới nhất (kèm JDK 17+ / JBR)
-- Android SDK API 37
-- Điện thoại thật hoặc Emulator (Android 8.0 / API 26 trở lên)
-
-### 2. Clone & Run
-1. `git clone` repository về máy.
-2. Mở thư mục `urii-android-app` bằng **Android Studio** (Android Studio sẽ tự tạo `local.properties` chứa `sdk.dir` riêng cho máy đó — không cần cấu hình thủ công).
-3. Mặc định cả 3 build type **`debug`, `staging`, `release`** đều trỏ thẳng về Backend HTTPS chung trên Railway (`https://urii-android-app-production.up.railway.app/`).
-4. Bấm **Run** là dùng được ngay trên Windows, macOS hoặc Linux (kể cả **Đăng nhập Google** qua cơ chế dự phòng Chrome Custom Tabs và **Đăng nhập Facebook**).
-
-### 3. *(Tùy chọn)* Khi muốn chạy Backend ở máy local
-Nếu muốn test với Backend Node.js chạy trên máy cá nhân, tạo/chỉnh `local.properties` (file này đã được `.gitignore`, tham khảo [local.properties.example](local.properties.example)):
-
-```properties
-# Android Emulator kết nối backend chạy ở máy tính cổng 3002:
-URII_DEBUG_API_BASE_URL=http://10.0.2.2:3002/
-# Hoặc điện thoại thật cùng Wi-Fi với máy tính:
-# URII_DEBUG_API_BASE_URL=http://<IP_LAN_MAY_TINH>:3002/
-
-# Google OAuth Web Client ID (tùy chọn, không hardcode trong mã nguồn):
-# URII_GOOGLE_WEB_CLIENT_ID=<your-web-client-id>.apps.googleusercontent.com
-```
-
-### 4. Phân biệt 3 môi trường build
-
-| Build Type | Mặc định URL | Giao thức | Mục đích |
-| --- | --- | --- | --- |
-| `debug` | Railway HTTPS (ghi đè được sang `10.0.2.2` / IP LAN) | Cho phép HTTP | Phát triển & kiểm thử trên mọi máy |
-| `staging` | Railway HTTPS | **Chỉ HTTPS** | Kiểm thử trước phát hành (`applicationIdSuffix = ".staging"`) |
-| `release` | Railway HTTPS | **Chỉ HTTPS** | Bản phát hành Production (R8 minify + shrink resources) |
-
----
-
-## Xem & sao chép biến môi trường (`.env`) từ Railway
-
-Tất cả khóa bí mật (MongoDB URI, JWT Secret, Google/Facebook OAuth Secret, Gmail App Password, Gemini, SePay) **không lưu trong Git**. Để lấy hoặc kiểm tra mã cấu hình trên Railway:
-
-1. Mở Railway Project tại: https://railway.com/project/e8e82456-ddb2-41ec-8f03-d693324802a6
-2. Trên màn hình sơ đồ project, bấm vào **service** **`urii-android-app`**.
-3. Chọn tab **`Variables`**.
-4. Bấm nút **`Raw Editor`**.
-5. **Sao chép** toàn bộ nội dung trong khung `Raw Editor` để xem mã hoặc dán vào file `backend/.env` cục bộ trên máy bạn *(khi chạy Backend local)*.
-   - **Nếu chỉnh sửa biến trên Railway:** nhớ kiểm tra thanh **`Staged | Deploy`** ở góc dưới phải và bấm **`Deploy`** để Railway nạp biến mới và khởi động lại service.
-   - **Cảnh báo bảo mật:** tuyệt đối **không** commit `backend/.env`, không đăng nội dung copy từ `Raw Editor` lên GitHub hoặc gửi vào nhóm chat công khai. *(Nếu lỡ lộ Secret nào, hãy vào Google Cloud Console / Meta for Developers / MongoDB Atlas để tạo lại key mới rồi cập nhật lại vào `Raw Editor`.)*
-
----
-
-## Cấu hình OAuth (Google & Facebook)
-
-### 1. Google Sign-In
-- **Dự án hiện hỗ trợ cả 2 đường đăng nhập:**
-  1. **Native (`AuthorizationClient`):** cần tạo OAuth Client ID loại **Android** trên Google Cloud Console với package `com.urii.app` *(và `com.urii.app.staging` nếu test staging)* kèm **Debug SHA-1** của từng máy phát triển (hoặc **Release SHA-1** cho bản phát hành).
-  2. **Dự phòng qua trình duyệt (Chrome Custom Tabs):** tự kích hoạt khi máy khác chưa thêm SHA-1 (`DEVELOPER_ERROR` mã `10`, mã `16` hoặc không có Google Play account). Chỉ cần cấu hình **Web Application OAuth Client** một lần trên Google Cloud Console + Railway:
-     - **Authorized redirect URIs:**
-       ```text
-       https://urii-android-app-production.up.railway.app/api/auth/oauth/google/callback
-       ```
-     - **Biến trên Railway (`Variables → Raw Editor`):**
-       - `GOOGLE_OAUTH_CLIENT_ID` *(lưu ý đúng tên có chữ **`_OAUTH_`**, không phải `GOOGLE_CLIENT_ID`)*
-       - `GOOGLE_OAUTH_CLIENT_SECRET`
-       - `GOOGLE_OAUTH_CALLBACK_URL=https://urii-android-app-production.up.railway.app/api/auth/oauth/google/callback`
-- Nếu **OAuth Consent Screen / Audience** còn ở chế độ **Testing**, nhớ thêm Gmail của thành viên test vào danh sách **Test users**.
-
-Cách lấy Debug SHA-1 trên máy dev *(nếu muốn dùng thêm chế độ native nhanh)*:
-```powershell
-# Windows (PowerShell)
-keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
-```
-```bash
-# macOS / Linux
-keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android
-```
-*(Hoặc chạy `.\gradlew.bat :app:signingReport` / `./gradlew :app:signingReport`.)*
-
-### 2. Facebook Login
-- App Android mở luồng Web OAuth của Railway trong dialog WebView nội bộ (`GET /api/auth/oauth/facebook`). Không cần thêm Key Hash/SHA-1 từng máy để test luồng Web OAuth.
-- Trên **Meta for Developers → Facebook Login → Settings → Valid OAuth Redirect URIs**, điền đúng:
-  ```text
-  https://urii-android-app-production.up.railway.app/api/auth/oauth/facebook/callback
-  ```
-- Trên **Railway (`Variables → Raw Editor`)**, đảm bảo có đủ 3 biến:
-  - `FACEBOOK_OAUTH_CLIENT_ID`
-  - `FACEBOOK_OAUTH_CLIENT_SECRET`
-  - `FACEBOOK_OAUTH_CALLBACK_URL=https://urii-android-app-production.up.railway.app/api/auth/oauth/facebook/callback`
-- **Lưu ý cài đặt nền tảng Android trên Meta:** nếu app chưa phát hành lên Google Play, Meta có thể báo lỗi xác minh `Tên gói` (`com.urii.app`) và yêu cầu xóa trống `Tên lớp` nếu giữ tên gói chưa xác minh. Với luồng Web OAuth hiện tại, chỉ cần `Valid OAuth Redirect URIs` là chạy được.
-- **Lưu ý nghiệp vụ Backend:** hiện `authController.js` yêu cầu tài khoản Facebook **đã được liên kết với tài khoản Urii trước đó** (nếu chưa liên kết sẽ trả `403` *"Tài khoản Facebook này chưa được liên kết với tài khoản Urii. Vui lòng đăng nhập và liên kết Facebook trước."*).
-
----
-
-## Triển khai Backend lên Railway (Production)
-
-### Cấu hình Service `urii-android-app`
-1. Mở project trên [Railway](https://railway.com/project/e8e82456-ddb2-41ec-8f03-d693324802a6) (hoặc tạo mới → **Deploy from GitHub repo** → chọn `urii-android-app`).
-2. Trong tab **Settings**:
-   - **Source → Branch:** `develop` *(hoặc `main` sau khi merge)*
-   - **Source → Root Directory:** `/backend` *(bắt buộc — nếu để trống Railway sẽ nhận nhầm là dự án Java/Gradle)*
-   - **Scale → Replicas:** `1` *(bắt buộc giữ `1` để Socket.IO và `mobileOAuthTickets` hoạt động đồng bộ)*
-   - **Scale → Region:** khuyến nghị `Asia Southeast (Singapore)` nếu gói hỗ trợ để giảm độ trễ từ Việt Nam
-   - **Build → Builder:** `Railpack` (mặc định; Railway dùng Node 22/24 theo `.node-version` & `engines`)
-   - **Build → Watch Paths (khuyên dùng):** `/backend/**`
-   - **Deploy → Custom Start Command:** để trống hoặc `npm run start` / `node index.js`
-   - **Deploy → Healthcheck:** `/?health=true`
-   - **Deploy → Restart Policy:** `On Failure` (10 retries)
-   - **Deploy → Enable Serverless:** **Tắt (OFF)** *(để Socket.IO và worker xử lý thanh toán hết hạn chạy liên tục)*
-   - **Networking:** Generate Domain HTTPS công khai
-3. Gắn **2 Persistent Volumes** (`Ctrl + K` → `Volume`, tránh mất file khi redeploy):
-   - `/app/public/images/uploads` *(ảnh upload sản phẩm, đơn hàng, blog, custom order)*
-   - `/app/private/chat-attachments` *(file đính kèm chat hỗ trợ)*
-4. Khai báo **Environment Variables** trong tab **Variables → Raw Editor** *(xem mẫu đầy đủ tại [backend/.env.example](backend/.env.example); **không đặt `PORT`** để Railway tự cấp)*:
-   - Cơ bản: `NODE_ENV=production`, `JWT_SECRET`, `ALLOW_PUBLIC_USER_READS=false`, `MONGO_URI`, `CORS_ORIGINS`, `OAUTH_FRONTEND_ORIGIN`
-   - Seed Admin: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`
-   - Google OAuth: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CALLBACK_URL`
-   - Facebook OAuth: `FACEBOOK_OAUTH_CLIENT_ID`, `FACEBOOK_OAUTH_CLIENT_SECRET`, `FACEBOOK_OAUTH_CALLBACK_URL`, `FACEBOOK_GRAPH_VERSION`
-   - Email OTP (ưu tiên HTTPS 443 trên Railway): `EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_FROM_NAME` *(Google Apps Script Web App — không hết hạn 7 ngày)*; hoặc `GMAIL_REFRESH_TOKEN`, `EMAIL_USER` *(Gmail REST API)*; fallback SMTP local: `EMAIL_APP_PASSWORD`
-   - AI Chat: `GEMINI_API_KEY`
-   - VietQR / SePay: `SEPAY_WEBHOOK_API_KEY`, `SEPAY_WEBHOOK_SECRET`, `SEPAY_WEBHOOK_TOLERANCE_SECONDS`, `PAYMENT_QR_BANK_CODE`, `PAYMENT_QR_ACCOUNT_NUMBER`, `PAYMENT_QR_ACCOUNT_NAME`, `PAYMENT_QR_TEMPLATE`
-5. Trong **MongoDB Atlas → Network Access**, cho phép IP từ Railway kết nối (`0.0.0.0/0` kèm mật khẩu DB mạnh).
-6. Khi push code mới trong `backend/` lên nhánh `develop`, Railway tự động build & deploy lại (nhớ push thì các thay đổi như `/api/auth/oauth/mobile/exchange` và `emailService.js` mới có hiệu lực trên Production).
-
-### Endpoint chính đã kiểm chứng
-- `GET /?health=true` → `200 OK`
-- `GET /api/products`, `GET /api/maps`, `GET /api/categories`, `GET /api/blogs` → `200 OK`
-- `HEAD /api/images/Urii-Logo.png`, `HEAD /api/images/Logo.png` → `200 OK (image/png)`
-- `GET /api/auth/oauth/google` → `302 OK` (redirect tới `accounts.google.com`)
-- `GET /api/auth/oauth/facebook` → `302 OK` (redirect tới `www.facebook.com/v26.0/dialog/oauth`)
-- `POST /api/auth/google` → đang hoạt động (kiểm tra `access_token` qua Google `userinfo`)
-- `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp`, `POST /api/auth/forgot-password` → đang hoạt động
-
-### Kiểm tra Email OTP
-- `backend/services/emailService.js` gửi OTP theo thứ tự ưu tiên: **1) Google Apps Script Web App** (`EMAIL_WEBHOOK_URL` — HTTPS 443, gửi thẳng từ Gmail, không hết hạn 7 ngày) → **2) Gmail REST API** (`GMAIL_REFRESH_TOKEN` — HTTPS 443) → **3) Gmail SMTP** (`smtp.gmail.com:587`, `secure: false`, STARTTLS — dùng cho local).
-- Trên Railway, mở **Deploy Logs** ngay sau khi bấm gửi OTP để kiểm tra:
-  - Thấy `[URII OTP EMAIL] Email đã được gửi thành công qua Apps Script Webhook` (hoặc `Gmail API`) → gửi mail thành công.
-  - Thấy `EMAIL_WEBHOOK_AUTH_FAILED` → kiểm tra lại `EMAIL_WEBHOOK_SECRET` và quyền truy cập Web App (**Anyone**).
-  - Thấy `SMTP_BLOCKED_OR_TIMEOUT` → Railway chưa cấu hình `EMAIL_WEBHOOK_URL` / `GMAIL_REFRESH_TOKEN` và đang chặn cổng SMTP 587.
-
-### Xử lý lỗi thường gặp trên Railway
 | Triệu chứng | Nguyên nhân | Cách khắc phục |
 | --- | --- | --- |
-| Build log hiện `Detected Java / Using Gradle` | Chưa đặt Root Directory | Vào **Settings → Source → Root Directory**, nhập `/backend`, lưu và Redeploy |
-| `sharp` báo `Found 18.20.5 / Requires >=20.9.0` | Railpack chạy Node 18 mặc định | Đã cố định Node `>=22.0.0` trong `backend/package.json` và `backend/.node-version` |
-| `Thiếu MONGO_URI trong cấu hình môi trường` | Chưa dán biến vào tab **Variables** | Vào **Variables → Raw Editor** dán đủ biến rồi bấm **Deploy** |
-| `/api/auth/oauth/google` trả `503` | Thiếu/sai tên biến `GOOGLE_OAUTH_CLIENT_ID` | Kiểm tra đúng tên có `_OAUTH_` (không phải `GOOGLE_CLIENT_ID`), kèm `GOOGLE_OAUTH_CLIENT_SECRET` & `GOOGLE_OAUTH_CALLBACK_URL` |
-| Sửa Variables xong nhưng server vẫn dùng giá trị cũ | Chưa áp dụng *Staged changes* | Bấm nút **`Deploy`** màu tím ở góc dưới phải màn hình Railway |
-| Hộp thoại `Destructive Changes` khi bấm Deploy | Có thao tác xóa service thừa đang chờ trong *Staged* | Bấm **Cancel** để kiểm tra trước; nếu là service tạo nhầm không dùng tới mới xác nhận xóa, hoặc *Discard* riêng thao tác xóa đó |
-| `◇ injected env (0) from .env` | Bình thường trên Railway | Railway nạp biến trực tiếp từ tab **Variables**, không đọc file `.env` trong container |
-
-### Giám sát liên tục (khuyến nghị)
-- Thiết lập [UptimeRobot](https://uptimerobot.com) hoặc dịch vụ tương tự ping `https://urii-android-app-production.up.railway.app/?health=true` mỗi 5 phút để nhận cảnh báo ngay nếu backend gặp sự cố.
+| Build log hiện `Detected Java / Using Gradle` | Chưa đặt Root Directory | **Settings → Source → Root Directory** → nhập `/backend` và Redeploy |
+| `sharp` báo Node version thấp | Railpack dùng Node 18 | Đã cố định `engines.node >= 22.0.0` trong `backend/package.json` |
+| `Thiếu MONGO_URI` | Chưa cấu hình biến | Vào **Variables → Raw Editor** dán biến và bấm **Deploy** |
+| `/api/auth/oauth/google` trả `503` | Sai tên biến | Kiểm tra đúng `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CALLBACK_URL` |
+| Sửa biến xong nhưng chưa có hiệu lực | Chưa bấm Deploy | Bấm **`Deploy`** màu tím ở góc dưới phải (*Staged | Deploy*) |
+| OTP không gửi được trên Railway | Chặn cổng SMTP 587 | Cấu hình `EMAIL_WEBHOOK_URL` + `EMAIL_WEBHOOK_SECRET` (Apps Script HTTPS 443) hoặc `GMAIL_REFRESH_TOKEN` |
 
 ---
 
-## Build bản Release Android
+## 8. Build bản Release & Bảo mật
 
-1. Tạo file keystore phát hành (`urii-release.jks`) và giữ bí mật **ngoài Git**.
-2. Sao chép `keystore.properties.example` thành `keystore.properties` (đã được `.gitignore`) và điền 4 thông tin:
-   - `storeFile`, `storePassword`, `keyAlias`, `keyPassword`
-   *(Hoặc truyền qua biến môi trường: `URII_KEYSTORE_PATH`, `URII_KEYSTORE_PASSWORD`, `URII_KEY_ALIAS`, `URII_KEY_PASSWORD`.)*
-3. `URII_RELEASE_API_BASE_URL` mặc định đã trỏ về `https://urii-android-app-production.up.railway.app/`.
-4. Build APK / AAB Release:
-   ```powershell
-   .\gradlew.bat :app:assembleRelease
-   .\gradlew.bat :app:bundleRelease
-   ```
-
----
-
-## Bảo mật
-
-Các file chứa thông tin nhạy cảm **không bao giờ được commit lên Git** và đã được chặn trong `.gitignore`:
-- `local.properties`
-- `keystore.properties`, `*.jks`, `*.keystore`
-- `backend/.env`, `backend/.seed-user-credentials.json*`
-- `backend/node_modules/`, `backend/private/chat-attachments/`
+1. Tạo keystore phát hành (`.jks`) và giữ **ngoài Git**.
+2. Sao chép `keystore.properties.example` → `keystore.properties` và điền `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
+3. Chạy `.\gradlew.bat :app:assembleRelease` hoặc `.\gradlew.bat :app:bundleRelease`.
+4. Các file tuyệt đối **không commit lên Git** (đã có trong `.gitignore`): `local.properties`, `keystore.properties`, `*.jks`, `*.keystore`, `backend/.env`, `backend/node_modules/`.

@@ -53,15 +53,33 @@ function publicOrderData(order) {
   return data;
 }
 
-async function createCodVoucherOrder(payload, checkoutKey) {
+async function createCodVoucherOrder(payload, checkoutKey, requestedCoins = 0) {
   return withOrderTransaction(async session => {
     const quote = await calculateOrderQuote(new Order(payload), payload.userId, session, new Date(), { cod: true });
     const entries = quote.voucherReservations || [quote.voucherReservation].filter(Boolean);
     if (!entries.length) throw new PaymentValidationError('Thông tin voucher trong đơn hàng không hợp lệ.');
+    let actualCoinsUsed = 0;
+    if (requestedCoins > 0 && payload.userId && quote.amountDue > 0) {
+      const userDoc = await User.findById(payload.userId).select('coins').session(session);
+      const maxApply = Math.min(requestedCoins, Math.max(0, Number(userDoc?.coins) || 0), Math.max(0, quote.amountDue));
+      if (maxApply > 0) {
+        const deducted = await User.findOneAndUpdate(
+          { _id: payload.userId, coins: { $gte: maxApply } },
+          { $inc: { coins: -maxApply } },
+          { new: true, session }
+        );
+        if (!deducted) throw new PaymentValidationError('Số dư Xu Urii không đủ. Vui lòng thử lại.');
+        actualCoinsUsed = maxApply;
+      }
+    }
+    const finalAmount = Math.max(0, quote.amountDue - actualCoinsUsed);
     const order = new Order({
       ...payload, items: quote.items,
       payment: { ...payload.payment, methodId: 'cod', method: 'cod' },
-      total: String(quote.amountDue), totalAmount: quote.amountDue,
+      total: String(finalAmount), totalAmount: finalAmount,
+      coinsUsed: actualCoinsUsed,
+      coinDiscount: actualCoinsUsed,
+      coinsRefunded: false,
       shipping: { ...payload.shipping, fee: quote.shippingFee },
       voucher: { voucherId: entries[0].voucherId, discountAmount: quote.discountAmount },
       ...(payload.vouchers?.length ? { vouchers: quote.voucherDiscounts } : {}),
@@ -535,7 +553,8 @@ exports.createOrder = async (req, res) => {
         }
       : req.body;
     const checkoutKey = req.body.codCheckoutKey;
-    const { codCheckoutKey, codVoucherUsage, ...safeOrderData } = orderData;
+    const requestedCoins = Math.max(0, Math.floor(Number(req.body.coinsUsed) || 0));
+    const { codCheckoutKey, codVoucherUsage, coinsUsed: _ignoreCoinsUsed, coinDiscount: _ignoreCoinDiscount, coinsRefunded: _ignoreCoinsRefunded, ...safeOrderData } = orderData;
     const paymentMethod = safeOrderData.payment?.methodId || safeOrderData.payment?.method;
     const hasVoucher = Boolean(safeOrderData.voucher?.voucherId || safeOrderData.voucher?.discountAmount != null
       || safeOrderData.vouchers?.length);
@@ -575,13 +594,58 @@ exports.createOrder = async (req, res) => {
       ? orderData.id.trim()
       : '';
     let order = null;
+    let deductedStandaloneCoins = 0;
     const maxAttempts = customId ? 1 : 5;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
         const payload = { ...safeOrderData, id: customId || generateOrderId(), statusId, waitingInfo: defaultWaitingInfo };
-        order = hasCodVoucher ? await createCodVoucherOrder(payload, checkoutKey) : await Order.create(payload);
+        if (hasCodVoucher) {
+          order = await createCodVoucherOrder(payload, checkoutKey, requestedCoins);
+        } else {
+          // Server-authoritative Urii Coin deduction (1 xu = 1₫, stops at 0₫)
+          const rawTotal = Math.max(0, Math.round(Number(payload.totalAmount ?? payload.total ?? 0) || 0));
+          let actualCoinsUsed = 0;
+          if (requestedCoins > 0 && payload.userId) {
+            const userDoc = await User.findById(payload.userId).select('coins').lean();
+            const clientAlreadySubtracted = req.body.coinDiscount === undefined && payload.total !== undefined
+              ? Math.max(0, Math.round(Number(payload.items?.reduce((acc, i) => acc + (Number(i.price) || 0) * (Number(i.quantity) || 1), 0) || 0) + (Number(payload.shipping?.fee) || 0) - (Number(payload.voucher?.discountAmount) || 0)))
+              : rawTotal;
+            const payableBeforeCoins = Math.max(rawTotal, clientAlreadySubtracted);
+            const maxApply = Math.min(requestedCoins, Math.max(0, Number(userDoc?.coins) || 0), payableBeforeCoins);
+            if (maxApply > 0) {
+              const deducted = await User.findOneAndUpdate(
+                { _id: payload.userId, coins: { $gte: maxApply } },
+                { $inc: { coins: -maxApply } },
+                { new: true }
+              );
+              if (deducted) {
+                actualCoinsUsed = maxApply;
+                deductedStandaloneCoins = maxApply;
+              }
+            }
+            const finalAmount = Math.max(0, payableBeforeCoins - actualCoinsUsed);
+            payload.totalAmount = finalAmount;
+            payload.total = String(finalAmount);
+            payload.coinsUsed = actualCoinsUsed;
+            payload.coinDiscount = actualCoinsUsed;
+            payload.coinsRefunded = false;
+            if (finalAmount === 0 && payload.payment) {
+              payload.payment = {
+                ...payload.payment,
+                statusId: 'paid',
+                status: 'Đã thanh toán bằng Xu Urii'
+              };
+            }
+          }
+          order = await Order.create(payload);
+          deductedStandaloneCoins = 0;
+        }
         break;
       } catch (createError) {
+        if (deductedStandaloneCoins > 0 && safeOrderData.userId) {
+          await User.findByIdAndUpdate(safeOrderData.userId, { $inc: { coins: deductedStandaloneCoins } }).catch(() => {});
+          deductedStandaloneCoins = 0;
+        }
         if (checkoutKey) {
           const existing = await findPreviousOrder();
           if (existing) return respondWithExisting(existing);
@@ -673,6 +737,17 @@ exports.cancelMyPendingOrder = async (req, res) => {
     ];
 
     order = await savePendingCancellation(order);
+
+    // Hoàn Xu Urii nếu đơn hàng có dùng xu và chưa hoàn
+    if (order.coinsUsed > 0 && !order.coinsRefunded && order.userId) {
+      try {
+        await User.findByIdAndUpdate(order.userId, { $inc: { coins: order.coinsUsed } });
+        order.coinsRefunded = true;
+        await order.save();
+      } catch (coinErr) {
+        console.warn('Lỗi hoàn Xu Urii khi hủy đơn pending:', coinErr);
+      }
+    }
 
     // Hủy payment đang chờ thanh toán nếu có
     try {

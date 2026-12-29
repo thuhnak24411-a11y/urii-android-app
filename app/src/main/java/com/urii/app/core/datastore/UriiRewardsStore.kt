@@ -127,6 +127,31 @@ class UriiRewardsStore @Inject constructor(
         return grant
     }
 
+    /** Deducts spent Urii Coins (1 xu = 1₫) synchronously when placing an order. */
+    fun deductCoins(userId: String?, amount: Int): Int {
+        if (amount <= 0) return _state.value.coins
+        val uid = userId?.takeIf { it.isNotBlank() } ?: "guest"
+        refresh(uid)
+        val cur = _state.value
+        val next = (cur.coins - amount).coerceAtLeast(0)
+        prefs(uid).edit(commit = true) {
+            putInt("coins", next)
+        }
+        _state.value = cur.copy(userId = uid, coins = next)
+        return next
+    }
+
+    /** Syncs coin balance strictly from server after an order spend/refund. */
+    fun setCoinsExact(userId: String?, exactCoins: Int) {
+        val uid = userId?.takeIf { it.isNotBlank() } ?: "guest"
+        refresh(uid)
+        val next = exactCoins.coerceAtLeast(0)
+        prefs(uid).edit(commit = true) {
+            putInt("coins", next)
+        }
+        _state.value = _state.value.copy(userId = uid, coins = next)
+    }
+
     fun shouldAutoShowCheckIn(userId: String?): Boolean {
         val uid = userId?.takeIf { it.isNotBlank() } ?: "guest"
         refresh(uid)

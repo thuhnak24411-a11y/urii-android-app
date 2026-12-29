@@ -272,6 +272,7 @@ data class CreateOrderRequest(
     val note: String? = null,
     val voucher: OrderVoucherAppliedDto? = null,
     val vouchers: List<OrderVoucherAppliedDto>? = null,
+    val coinsUsed: Int = 0,
     val items: List<CreateOrderItemDto>,
     val payment: OrderPaymentSummaryDto,
     val shipping: OrderShippingDto,

@@ -1,6 +1,7 @@
 package com.urii.app.feature.commerce
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,13 +44,18 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.urii.app.core.datastore.UriiRewardsStore
 import com.urii.app.core.designsystem.UriiGradients
+import com.urii.app.core.designsystem.UriiStrings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -307,6 +313,8 @@ data class CheckoutUiState(
     val paymentMethod: String = "cod", // cod | bank_transfer
     val selectedShippingVoucher: VoucherDto? = null,
     val selectedDiscountVoucher: VoucherDto? = null,
+    val availableCoins: Int = 0,
+    val useCoins: Boolean = false,
     val createdCodOrderSlug: String? = null,
     val createdQrOrderId: String? = null
 )
@@ -315,7 +323,8 @@ data class CheckoutUiState(
 class CheckoutViewModel @Inject constructor(
     private val repo: UriiRepository,
     private val sessionStore: SessionStore,
-    private val addressStore: AddressBookLocalStore
+    private val addressStore: AddressBookLocalStore,
+    private val rewardsStore: UriiRewardsStore
 ) : ViewModel() {
     private val _state = MutableStateFlow(CheckoutUiState())
     val state: StateFlow<CheckoutUiState> = _state.asStateFlow()
@@ -325,6 +334,8 @@ class CheckoutViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             val user = sessionStore.currentUser.value
+            val uid = user?.id
+            rewardsStore.refresh(uid)
             val cartRes = repo.getCart()
             if (cartRes is ApiResult.Error) {
                 _state.update { it.copy(loading = false, error = cartRes.message) }
@@ -333,7 +344,13 @@ class CheckoutViewModel @Inject constructor(
             val selected = (cartRes as ApiResult.Success).data.items.filter { it.selected }
             val vRes = repo.getAvailableVouchersToUse()
             val vouchers = (vRes as? ApiResult.Success)?.data?.map { it.asVoucher }.orEmpty()
-            val addrs = user?.id?.takeIf { it.isNotBlank() }?.let { addressStore.observeAddresses(it).first() }.orEmpty()
+            val rRes = if (!uid.isNullOrBlank()) repo.getMyRewards() else null
+            if (rRes is ApiResult.Success) {
+                val r = rRes.data
+                rewardsStore.setCoinsExact(uid, r.coins)
+            }
+            val coins = rewardsStore.state.value.coins
+            val addrs = uid?.takeIf { it.isNotBlank() }?.let { addressStore.observeAddresses(it).first() }.orEmpty()
             val defAddr = addrs.firstOrNull { it.isDefault } ?: addrs.firstOrNull()
             _state.update {
                 it.copy(
@@ -341,6 +358,8 @@ class CheckoutViewModel @Inject constructor(
                     items = selected,
                     vouchers = vouchers,
                     savedAddresses = addrs,
+                    availableCoins = coins,
+                    useCoins = if (coins <= 0) false else it.useCoins,
                     name = defAddr?.receiverName ?: user?.name.orEmpty(),
                     phone = defAddr?.phone ?: user?.phone.orEmpty(),
                     address = defAddr?.fullAddress.orEmpty()
@@ -354,6 +373,7 @@ class CheckoutViewModel @Inject constructor(
     fun onAddress(v: String) = _state.update { it.copy(address = v, error = null) }
     fun onNote(v: String) = _state.update { it.copy(note = v) }
     fun onPaymentMethod(m: String) = _state.update { it.copy(paymentMethod = m) }
+    fun toggleUseCoins(enabled: Boolean) = _state.update { it.copy(useCoins = enabled && it.availableCoins > 0) }
     fun pickSavedAddress(a: SavedAddress) = _state.update { it.copy(name = a.receiverName, phone = a.phone, address = a.fullAddress, error = null) }
 
     fun toggleVoucher(v: VoucherDto) {
@@ -390,7 +410,9 @@ class CheckoutViewModel @Inject constructor(
         val baseShip = if (subtotal >= FREE_SHIPPING_THRESHOLD) 0L else STANDARD_SHIPPING_FEE
         val shipDiscount = calcDiscount(s.selectedShippingVoucher, subtotal, baseShip)
         val prodDiscount = calcDiscount(s.selectedDiscountVoucher, subtotal, baseShip)
-        val total = (subtotal + baseShip - shipDiscount - prodDiscount).coerceAtLeast(0L)
+        val payableBeforeCoins = (subtotal + baseShip - shipDiscount - prodDiscount).coerceAtLeast(0L)
+        val coinsToSpend = if (s.useCoins) minOf(s.availableCoins.toLong(), payableBeforeCoins) else 0L
+        val total = (payableBeforeCoins - coinsToSpend).coerceAtLeast(0L)
 
         val appliedList = buildList {
             s.selectedShippingVoucher?.takeIf { shipDiscount > 0 }?.let {
@@ -409,6 +431,7 @@ class CheckoutViewModel @Inject constructor(
             note = s.note.trim().ifBlank { null },
             voucher = appliedList.firstOrNull()?.let { OrderVoucherAppliedDto(it.voucherId, shipDiscount + prodDiscount) },
             vouchers = appliedList.takeIf { it.isNotEmpty() },
+            coinsUsed = coinsToSpend.toInt(),
             items = s.items.map {
                 CreateOrderItemDto(
                     productId = it.productId,
@@ -423,8 +446,16 @@ class CheckoutViewModel @Inject constructor(
             payment = OrderPaymentSummaryDto(
                 method = s.paymentMethod,
                 methodId = s.paymentMethod,
-                status = if (s.paymentMethod == "bank_transfer") "Chờ thanh toán" else "Chưa thanh toán",
-                statusId = if (s.paymentMethod == "bank_transfer") "awaiting_payment" else "unpaid"
+                status = when {
+                    total == 0L -> "Đã thanh toán bằng Xu Urii"
+                    s.paymentMethod == "bank_transfer" -> "Chờ thanh toán"
+                    else -> "Chưa thanh toán"
+                },
+                statusId = when {
+                    total == 0L -> "paid"
+                    s.paymentMethod == "bank_transfer" -> "awaiting_payment"
+                    else -> "unpaid"
+                }
             ),
             shipping = OrderShippingDto(method = "ghtk_standard", methodId = "ghtk_standard", fee = baseShip),
             address = OrderAddressDto(s.name.trim(), s.phone.trim(), s.address.trim())
@@ -434,10 +465,16 @@ class CheckoutViewModel @Inject constructor(
             _state.update { it.copy(submitting = true, error = null) }
             when (val res = repo.createOrder(request)) {
                 is ApiResult.Success -> {
+                    val usedCoins = res.data.let { coinsToSpend.toInt() }
+                    if (usedCoins > 0) {
+                        val uid = sessionStore.currentUser.value?.id
+                        val remaining = rewardsStore.deductCoins(uid, usedCoins)
+                        _state.update { it.copy(availableCoins = remaining, useCoins = false) }
+                    }
                     // Remove ordered items from server cart
                     s.items.forEach { repo.removeCartItem(it.itemId) }
                     codKey = UUID.randomUUID().toString()
-                    if (s.paymentMethod == "bank_transfer") {
+                    if (s.paymentMethod == "bank_transfer" && total > 0L) {
                         _state.update { it.copy(submitting = false, createdQrOrderId = res.data.id) }
                     } else {
                         _state.update { it.copy(submitting = false, createdCodOrderSlug = res.data.routeSlug) }
@@ -474,8 +511,12 @@ fun CheckoutScreen(
     val baseShip = if (subtotal >= FREE_SHIPPING_THRESHOLD) 0L else STANDARD_SHIPPING_FEE
     val shipDiscount = viewModel.calcDiscount(state.selectedShippingVoucher, subtotal, baseShip)
     val prodDiscount = viewModel.calcDiscount(state.selectedDiscountVoucher, subtotal, baseShip)
-    val totalSavings = shipDiscount + prodDiscount
-    val finalTotal = (subtotal + baseShip - totalSavings).coerceAtLeast(0L)
+    val voucherSavings = shipDiscount + prodDiscount
+    val payableBeforeCoins = (subtotal + baseShip - voucherSavings).coerceAtLeast(0L)
+    val maxUsableCoins = minOf(state.availableCoins.toLong(), payableBeforeCoins)
+    val coinDiscount = if (state.useCoins) maxUsableCoins else 0L
+    val totalSavings = voucherSavings + coinDiscount
+    val finalTotal = (payableBeforeCoins - coinDiscount).coerceAtLeast(0L)
 
     // Shopee-style Address Picker Dialog
     if (showAddressPicker) {
@@ -707,14 +748,97 @@ fun CheckoutScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         when {
-                                            totalSavings > 0 -> "-${CurrencyFormatter.formatVnd(totalSavings)}"
-                                            state.vouchers.isNotEmpty() -> "Chọn voucher"
-                                            else -> "Không có"
+                                            voucherSavings > 0 -> "-${CurrencyFormatter.formatVnd(voucherSavings)}"
+                                            state.vouchers.isNotEmpty() -> UriiStrings.t("Chọn voucher", "Select voucher")
+                                            else -> UriiStrings.t("Không có", "None")
                                         },
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (totalSavings > 0) UriiColors.Primary else UriiColors.OnSurfaceVariant
+                                        color = if (voucherSavings > 0) UriiColors.Primary else UriiColors.OnSurfaceVariant
                                     )
                                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = UriiColors.OnSurfaceVariant, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            HorizontalDivider(color = UriiColors.OutlineVariant)
+                            // Shopee-style Urii Coin discount row (1 xu = 1₫, capped at order total -> stops at 0₫)
+                            val canUseCoins = maxUsableCoins > 0L
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = canUseCoins) { viewModel.toggleUseCoins(!state.useCoins) }
+                                    .padding(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.ic_urii_coin),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .graphicsLayer(alpha = if (canUseCoins) 1f else 0.45f)
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(
+                                            if (canUseCoins) {
+                                                UriiStrings.t(
+                                                    "Dùng ${maxUsableCoins} Xu Urii",
+                                                    "Use ${maxUsableCoins} Urii Coins"
+                                                )
+                                            } else {
+                                                UriiStrings.t(
+                                                    "Không thể sử dụng Xu",
+                                                    "Cannot use Coins"
+                                                )
+                                            },
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontWeight = if (canUseCoins) FontWeight.SemiBold else FontWeight.Normal
+                                            ),
+                                            color = if (canUseCoins) UriiColors.OnSurface else UriiColors.OnSurfaceVariant
+                                        )
+                                        Text(
+                                            if (canUseCoins) {
+                                                UriiStrings.t(
+                                                    "Giảm ${CurrencyFormatter.formatVnd(maxUsableCoins)} • Đang có ${state.availableCoins} xu",
+                                                    "Save ${CurrencyFormatter.formatVnd(maxUsableCoins)} • Balance ${state.availableCoins} coins"
+                                                )
+                                            } else {
+                                                UriiStrings.t(
+                                                    "Đang có ${state.availableCoins} xu • 1 xu = 1₫",
+                                                    "Balance ${state.availableCoins} coins • 1 coin = 1₫"
+                                                )
+                                            },
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            color = if (state.useCoins && canUseCoins) Color(0xFFB36B00) else UriiColors.OnSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (coinDiscount > 0L) {
+                                        Text(
+                                            "-${CurrencyFormatter.formatVnd(coinDiscount)}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = UriiColors.Primary
+                                        )
+                                    }
+                                    Switch(
+                                        checked = state.useCoins && canUseCoins,
+                                        enabled = canUseCoins,
+                                        onCheckedChange = { viewModel.toggleUseCoins(it) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = UriiColors.Primary,
+                                            uncheckedThumbColor = Color.White,
+                                            uncheckedTrackColor = UriiColors.OutlineVariant
+                                        )
+                                    )
                                 }
                             }
                             HorizontalDivider(color = UriiColors.OutlineVariant)
@@ -801,8 +925,9 @@ fun CheckoutScreen(
                             Text(com.urii.app.core.designsystem.UriiStrings.t("Chi tiết thanh toán", "Payment Details"), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
                             SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Tổng tiền hàng", "Subtotal"), CurrencyFormatter.formatVnd(subtotal))
                             SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Tổng tiền phí vận chuyển", "Shipping Fee"), CurrencyFormatter.formatVnd(baseShip))
-                            if (shipDiscount > 0) SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Giảm giá phí vận chuyển", "Shipping Discount"), "-${CurrencyFormatter.formatVnd(shipDiscount)}")
-                            if (prodDiscount > 0) SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Ưu đãi voucher sản phẩm", "Voucher Discount"), "-${CurrencyFormatter.formatVnd(prodDiscount)}")
+                            if (shipDiscount > 0) SummaryLine(UriiStrings.t("Giảm giá phí vận chuyển", "Shipping Discount"), "-${CurrencyFormatter.formatVnd(shipDiscount)}")
+                            if (prodDiscount > 0) SummaryLine(UriiStrings.t("Ưu đãi voucher sản phẩm", "Voucher Discount"), "-${CurrencyFormatter.formatVnd(prodDiscount)}")
+                            if (coinDiscount > 0) SummaryLine(UriiStrings.t("Dùng Xu Urii", "Urii Coins Discount"), "-${CurrencyFormatter.formatVnd(coinDiscount)}")
                             HorizontalDivider(color = UriiColors.OutlineVariant)
                             SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Tổng thanh toán", "Total"), CurrencyFormatter.formatVnd(finalTotal), bold = true)
                         }

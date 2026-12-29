@@ -142,6 +142,9 @@ const orderSchema = new mongoose.Schema({
     }],
     default: undefined
   },
+  coinsUsed: { type: Number, default: 0, min: 0 },
+  coinDiscount: { type: Number, default: 0, min: 0 },
+  coinsRefunded: { type: Boolean, default: false },
   payment: {
     methodId: { type: String, enum: orderStatuses.paymentMethods.map(({ id }) => id) },
     method: String,
