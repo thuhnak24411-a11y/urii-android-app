@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -32,6 +31,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,11 +70,22 @@ import com.urii.app.core.designsystem.UriiProductCard
 import com.urii.app.core.designsystem.UriiSpacing
 import com.urii.app.core.designsystem.UriiStatusBadge
 import com.urii.app.core.designsystem.UriiTopBar
+import com.urii.app.core.designsystem.UriiZoomableImageDialog
 import com.urii.app.core.designsystem.stripHtml
 import com.urii.app.core.network.ImageUrlResolver
 import com.urii.app.data.CategoryDto
 import com.urii.app.data.ProductDto
 import com.urii.app.data.ReviewDto
+import android.content.Intent
+import androidx.core.net.toUri
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import com.urii.app.core.datastore.UriiSettingsStore
 import com.urii.app.data.UriiRepository
 import com.urii.app.domain.repository.AuthRepository
 import com.urii.app.feature.auth.UriiPrimaryButton
@@ -340,6 +351,7 @@ data class ProductDetailUiState(
     val error: String? = null,
     val product: ProductDto? = null,
     val reviews: List<ReviewDto> = emptyList(),
+    val likedReviewIds: Set<String> = emptySet(),
     val isLiked: Boolean = false,
     val adding: Boolean = false,
     val toast: String? = null
@@ -348,10 +360,16 @@ data class ProductDetailUiState(
 @HiltViewModel
 class ProductDetailViewModel @Inject constructor(
     private val repo: UriiRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val settingsStore: UriiSettingsStore
 ) : ViewModel() {
-    private val _state = MutableStateFlow(ProductDetailUiState())
+    private val _state = MutableStateFlow(ProductDetailUiState(likedReviewIds = settingsStore.likedReviewIds()))
     val state: StateFlow<ProductDetailUiState> = _state.asStateFlow()
+
+    fun toggleReviewLike(reviewId: String) {
+        val next = settingsStore.toggleLikedReview(reviewId)
+        _state.update { it.copy(likedReviewIds = next) }
+    }
 
     fun load(productId: String) {
         viewModelScope.launch {
@@ -408,7 +426,6 @@ class ProductDetailViewModel @Inject constructor(
     fun consumeToast() = _state.update { it.copy(toast = null) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProductDetailScreen(
     productId: String,
@@ -421,10 +438,15 @@ fun ProductDetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var selectedVariantIdx by remember(productId) { mutableIntStateOf(0) }
     var quantity by remember(productId) { mutableIntStateOf(1) }
+    var zoomUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(productId) { viewModel.load(productId) }
     LaunchedEffect(state.toast) {
         state.toast?.let { onShowMessage(it); viewModel.consumeToast() }
+    }
+
+    zoomUrl?.let { url ->
+        UriiZoomableImageDialog(imageUrl = url, onDismiss = { zoomUrl = null })
     }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
@@ -457,16 +479,38 @@ fun ProductDetailScreen(
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    AsyncImage(
-                        model = ImageUrlResolver.resolve(displayImage),
-                        contentDescription = p.name,
-                        contentScale = ContentScale.Crop,
-                        error = painterResource(R.drawable.urii_logo_mark),
+                    val resolvedImg = ImageUrlResolver.resolve(displayImage)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .background(UriiColors.SurfaceContainer)
-                    )
+                            .background(UriiColors.HeroCream)
+                            .clickable { if (!resolvedImg.isNullOrBlank()) zoomUrl = resolvedImg }
+                    ) {
+                        AsyncImage(
+                            model = resolvedImg,
+                            contentDescription = p.name,
+                            contentScale = ContentScale.Crop,
+                            error = painterResource(R.drawable.urii_logo_mark),
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (!resolvedImg.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.Black.copy(alpha = 0.5f),
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.ZoomIn, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Text("Xem ảnh", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                                }
+                            }
+                        }
+                    }
 
                     Column(
                         modifier = Modifier.padding(UriiSpacing.PageMargin),
@@ -547,27 +591,176 @@ fun ProductDetailScreen(
                         }
 
                         HorizontalDivider(color = UriiColors.OutlineVariant)
-                        Text("Đánh giá (${state.reviews.size})", style = MaterialTheme.typography.titleMedium)
-                        if (state.reviews.isEmpty()) {
-                            Text("Chưa có đánh giá nào cho sản phẩm này.", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                        val reviewContext = LocalContext.current
+                        var reviewFilter by remember(productId) { mutableStateOf("all") }
+                        val filteredReviews = remember(state.reviews, reviewFilter) {
+                            when (reviewFilter) {
+                                "photos" -> state.reviews.filter { it.allImages.isNotEmpty() }
+                                "videos" -> state.reviews.filter { it.allVideos.isNotEmpty() }
+                                else -> state.reviews
+                            }
+                        }
+                        Text(
+                            "Đánh giá sản phẩm (${state.reviews.size})",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = UriiColors.PrimaryDark
+                        )
+                        if (state.reviews.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(
+                                    "all" to "Tất cả (${state.reviews.size})",
+                                    "photos" to "Có ảnh (${state.reviews.count { it.allImages.isNotEmpty() }})",
+                                    "videos" to "Có video (${state.reviews.count { it.allVideos.isNotEmpty() }})"
+                                ).forEach { (id, label) ->
+                                    val active = reviewFilter == id
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (active) UriiColors.Primary else UriiColors.SurfaceCard,
+                                        border = BorderStroke(0.8.dp, if (active) UriiColors.Primary else UriiColors.SoftCardBorder),
+                                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { reviewFilter = id }
+                                    ) {
+                                        Text(
+                                            label,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (active) Color.White else UriiColors.PrimaryDark,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (filteredReviews.isEmpty()) {
+                            Text(
+                                if (state.reviews.isEmpty()) "Chưa có đánh giá nào cho sản phẩm này."
+                                else "Chưa có đánh giá phù hợp bộ lọc này.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
                         } else {
-                            state.reviews.forEach { rev ->
+                            filteredReviews.forEach { rev ->
+                                val likedThis = state.likedReviewIds.contains(rev.id)
                                 Surface(
-                                    shape = MaterialTheme.shapes.small,
+                                    shape = RoundedCornerShape(16.dp),
                                     color = UriiColors.SurfaceCard,
                                     border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text(rev.author ?: rev.userName ?: "Khách hàng", style = MaterialTheme.typography.labelLarge)
-                                            Text("${"★".repeat(rev.rating.coerceIn(1, 5))}", color = Color(0xFFE6A100))
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            AsyncImage(
+                                                model = ImageUrlResolver.resolve(rev.resolvedAvatar),
+                                                contentDescription = rev.userName ?: rev.author,
+                                                placeholder = painterResource(R.drawable.img_avatar_default),
+                                                error = painterResource(R.drawable.img_avatar_default),
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(34.dp).clip(CircleShape)
+                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    rev.userName ?: rev.author ?: "Khách hàng",
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                    color = UriiColors.PrimaryDark
+                                                )
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("★".repeat(rev.rating.coerceIn(1, 5)), color = Color(0xFFE6A100), style = MaterialTheme.typography.labelMedium)
+                                                    rev.createdAt?.take(10)?.let {
+                                                        Text(it, style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
+                                                    }
+                                                }
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = if (likedThis) UriiColors.PrimaryContainer else UriiColors.HeroCream,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .clickable { viewModel.toggleReviewLike(rev.id) }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        if (likedThis) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                                                        contentDescription = "Hữu ích",
+                                                        tint = UriiColors.Primary,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                    Text(
+                                                        if (likedThis) "Đã thích" else "Hữu ích",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = UriiColors.Primary
+                                                    )
+                                                }
+                                            }
                                         }
                                         if (!rev.variantName.isNullOrBlank()) {
                                             Text("Phân loại: ${rev.variantName}", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
                                         }
                                         if (rev.content.isNotBlank()) {
-                                            Text(rev.content, style = MaterialTheme.typography.bodyMedium)
+                                            Text(rev.content, style = MaterialTheme.typography.bodyMedium, color = UriiColors.OnSurface)
+                                        }
+                                        if (rev.allImages.isNotEmpty() || rev.allVideos.isNotEmpty()) {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                rev.allImages.forEach { rawUrl ->
+                                                    val imgUrl = ImageUrlResolver.resolve(rawUrl)
+                                                    if (!imgUrl.isNullOrBlank()) {
+                                                        AsyncImage(
+                                                            model = imgUrl,
+                                                            contentDescription = "Ảnh đánh giá",
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier = Modifier
+                                                                .size(74.dp)
+                                                                .clip(RoundedCornerShape(12.dp))
+                                                                .background(UriiColors.HeroCream)
+                                                                .clickable { zoomUrl = imgUrl }
+                                                        )
+                                                    }
+                                                }
+                                                rev.allVideos.forEach { rawUrl ->
+                                                    val vidUrl = ImageUrlResolver.resolve(rawUrl)
+                                                    if (!vidUrl.isNullOrBlank()) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(74.dp)
+                                                                .clip(RoundedCornerShape(12.dp))
+                                                                .background(Color(0xFF2B1E1F))
+                                                                .clickable {
+                                                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                                        setDataAndType(vidUrl.toUri(), "video/*")
+                                                                    }
+                                                                    runCatching { reviewContext.startActivity(intent) }
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(Icons.Filled.PlayCircle, "Xem video đánh giá", tint = Color.White, modifier = Modifier.size(30.dp))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (rev.replies.isNotEmpty()) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                                rev.replies.forEach { rep ->
+                                                    Surface(shape = RoundedCornerShape(12.dp), color = UriiColors.Cream, modifier = Modifier.fillMaxWidth()) {
+                                                        Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            Text(
+                                                                "${rep.author ?: "Urii Store"}${if (rep.role == "admin") " • Phản hồi từ Shop" else ""}",
+                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                                color = UriiColors.Primary
+                                                            )
+                                                            Text(rep.content, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurface)
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }

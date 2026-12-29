@@ -55,12 +55,13 @@ fun ForgotPasswordScreen(
         }
     }
 
-    UriiSoftBackdrop {
+    UriiSoftBackdrop(showTopCheckerboard = true) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = UriiSpacing.PageMargin, vertical = UriiSpacing.Sm),
+                .padding(top = 20.dp, bottom = UriiSpacing.Sm)
+                .padding(horizontal = UriiSpacing.PageMargin),
             verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

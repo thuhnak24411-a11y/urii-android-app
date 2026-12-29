@@ -215,6 +215,9 @@ interface UriiApi {
     suspend fun markAllNotificationsRead(): JsonElement
 
     // Profile & Upload
+    @GET("api/auth/me")
+    suspend fun getMe(): AuthUserDto
+
     @PATCH("api/auth/me")
     suspend fun updateMe(@Body request: UpdateProfileRequest): AuthUserDto
 

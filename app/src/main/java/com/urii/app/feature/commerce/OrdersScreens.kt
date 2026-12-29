@@ -38,7 +38,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -52,6 +51,9 @@ import coil3.compose.AsyncImage
 import com.urii.app.R
 import com.urii.app.core.common.ApiResult
 import com.urii.app.core.common.CurrencyFormatter
+import com.urii.app.core.datastore.AddressBookLocalStore
+import com.urii.app.core.datastore.SavedAddress
+import com.urii.app.core.datastore.SessionStore
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiEmptyView
 import com.urii.app.core.designsystem.UriiErrorView
@@ -75,6 +77,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -130,6 +133,7 @@ class OrdersViewModel @Inject constructor(private val repo: UriiRepository) : Vi
 fun OrdersScreen(
     onOpenOrderDetail: (String) -> Unit,
     onBack: (() -> Unit)? = null,
+    onOpenProduct: (String) -> Unit = {},
     viewModel: OrdersViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -192,7 +196,13 @@ fun OrdersScreen(
                             }
                             val firstItem = order.items.firstOrNull()
                             if (firstItem != null) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { if (firstItem.productId.isNotBlank()) onOpenProduct(firstItem.productId) }
+                                ) {
                                     AsyncImage(
                                         model = ImageUrlResolver.resolve(firstItem.image),
                                         contentDescription = firstItem.name,
@@ -200,10 +210,26 @@ fun OrdersScreen(
                                         error = painterResource(R.drawable.urii_logo_mark),
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .background(Color(0xFFFFF1EE), RoundedCornerShape(12.dp))
+                                            .background(UriiColors.HeroCream, RoundedCornerShape(12.dp))
                                     )
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(firstItem.name.ifBlank { firstItem.productId }, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                                            Text(
+                                                firstItem.name.ifBlank { firstItem.productId },
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                            )
+                                            Surface(shape = RoundedCornerShape(8.dp), color = UriiColors.Cream) {
+                                                Text(
+                                                    "x${firstItem.quantity}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = UriiColors.PrimaryDark,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                         Text("${order.items.sumOf { it.quantity }} sản phẩm • ${order.date.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
                                     }
                                 }
@@ -226,20 +252,27 @@ data class OrderDetailUiState(
     val error: String? = null,
     val order: OrderDto? = null,
     val metadata: OrderMetadataDto = OrderMetadataDto(),
+    val savedAddresses: List<SavedAddress> = emptyList(),
     val working: Boolean = false,
     val toast: String? = null
 )
 
 @HiltViewModel
-class OrderDetailViewModel @Inject constructor(private val repo: UriiRepository) : ViewModel() {
+class OrderDetailViewModel @Inject constructor(
+    private val repo: UriiRepository,
+    private val addressStore: AddressBookLocalStore,
+    private val sessionStore: SessionStore
+) : ViewModel() {
     private val _state = MutableStateFlow(OrderDetailUiState())
     val state: StateFlow<OrderDetailUiState> = _state.asStateFlow()
 
     fun load(slug: String) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
+            val uid = sessionStore.currentUser.value?.id.orEmpty()
             val oJob = async { repo.getMyOrderDetail(slug) }
             val mJob = async { repo.getOrderMetadata() }
+            val aJob = async { if (uid.isNotBlank()) addressStore.observeAddresses(uid).first() else emptyList() }
             val oRes = oJob.await()
             if (oRes is ApiResult.Error) {
                 _state.update { it.copy(loading = false, error = oRes.message) }
@@ -249,7 +282,8 @@ class OrderDetailViewModel @Inject constructor(private val repo: UriiRepository)
                 it.copy(
                     loading = false,
                     order = (oRes as ApiResult.Success).data,
-                    metadata = (mJob.await() as? ApiResult.Success)?.data ?: OrderMetadataDto()
+                    metadata = (mJob.await() as? ApiResult.Success)?.data ?: OrderMetadataDto(),
+                    savedAddresses = aJob.await()
                 )
             }
         }
@@ -314,6 +348,8 @@ fun OrderDetailScreen(
     onOpenVietQr: (String) -> Unit,
     onOpenReviews: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenProduct: (String) -> Unit = {},
+    onOpenAddressBook: () -> Unit = {},
     viewModel: OrderDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -372,19 +408,42 @@ fun OrderDetailScreen(
 
                     Text("Sản phẩm (${o.items.size})", style = MaterialTheme.typography.titleMedium)
                     o.items.forEach { item ->
-                        Surface(shape = MaterialTheme.shapes.small, color = UriiColors.SurfaceCard, modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = UriiColors.SurfaceCard,
+                            border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { if (item.productId.isNotBlank()) onOpenProduct(item.productId) }
+                        ) {
+                            Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                                 AsyncImage(
                                     model = ImageUrlResolver.resolve(item.image),
                                     contentDescription = item.name,
                                     contentScale = ContentScale.Crop,
                                     error = painterResource(R.drawable.urii_logo_mark),
-                                    modifier = Modifier.size(56.dp).background(UriiColors.SurfaceContainer, MaterialTheme.shapes.small)
+                                    modifier = Modifier.size(56.dp).background(UriiColors.HeroCream, MaterialTheme.shapes.small)
                                 )
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.name.ifBlank { item.productId }, style = MaterialTheme.typography.labelLarge)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                                        Text(
+                                            item.name.ifBlank { item.productId },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        Surface(shape = RoundedCornerShape(8.dp), color = UriiColors.Cream) {
+                                            Text(
+                                                "x${item.quantity}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = UriiColors.PrimaryDark,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                     if (!item.variantName.isNullOrBlank()) Text(item.variantName, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
-                                    Text("x${item.quantity} • ${CurrencyFormatter.formatVnd(item.effectivePrice)}", style = MaterialTheme.typography.bodySmall, color = UriiColors.Primary)
+                                    Text(CurrencyFormatter.formatVnd(item.effectivePrice), style = MaterialTheme.typography.bodySmall, color = UriiColors.Primary)
                                 }
                             }
                         }
@@ -505,18 +564,57 @@ fun OrderDetailScreen(
                     var n by remember { mutableStateOf(o.address?.name.orEmpty()) }
                     var p by remember { mutableStateOf(o.address?.phone.orEmpty()) }
                     var a by remember { mutableStateOf(o.address?.address.orEmpty()) }
+                    var addrSubmitted by remember { mutableStateOf(false) }
                     AlertDialog(
                         onDismissRequest = { showAddressDialog = false },
                         title = { Text("Cập nhật địa chỉ") },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                UriiFormField(n, { n = it }, "Họ tên", "")
-                                UriiFormField(p, { p = it }, "Số điện thoại", "")
-                                UriiFormField(a, { a = it }, "Địa chỉ", "")
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                if (state.savedAddresses.isNotEmpty()) {
+                                    Text("Chọn từ sổ địa chỉ:", style = MaterialTheme.typography.labelMedium, color = UriiColors.PrimaryDark)
+                                    state.savedAddresses.forEach { sa ->
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (a == sa.fullAddress) UriiColors.Cream else UriiColors.HeroCream,
+                                            border = BorderStroke(0.9.dp, if (a == sa.fullAddress) UriiColors.Primary else UriiColors.SoftCardBorder),
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                n = sa.receiverName
+                                                p = sa.phone
+                                                a = sa.fullAddress
+                                            }
+                                        ) {
+                                            Column(Modifier.padding(8.dp)) {
+                                                Text("${sa.receiverName} • ${sa.phone}", style = MaterialTheme.typography.labelSmall, color = UriiColors.PrimaryDark)
+                                                Text(sa.fullAddress, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                }
+                                TextButton(onClick = { showAddressDialog = false; onOpenAddressBook() }) {
+                                    Text("+ Thêm địa chỉ mới trong Sổ địa chỉ", color = UriiColors.Primary)
+                                }
+                                UriiFormField(
+                                    n, { n = it }, "Họ tên *", "",
+                                    errorText = if (addrSubmitted && n.isBlank()) "Vui lòng nhập họ tên" else null
+                                )
+                                UriiFormField(
+                                    p, { p = it }, "Số điện thoại *", "",
+                                    errorText = if (addrSubmitted && p.isBlank()) "Vui lòng nhập số điện thoại" else null
+                                )
+                                UriiFormField(
+                                    a, { a = it }, "Địa chỉ *", "",
+                                    errorText = if (addrSubmitted && a.isBlank()) "Vui lòng nhập địa chỉ" else null
+                                )
                             }
                         },
                         confirmButton = {
-                            TextButton(onClick = { showAddressDialog = false; viewModel.updateAddress(n, p, a) }) {
+                            TextButton(onClick = {
+                                addrSubmitted = true
+                                if (n.isNotBlank() && p.isNotBlank() && a.isNotBlank()) {
+                                    showAddressDialog = false
+                                    viewModel.updateAddress(n, p, a)
+                                }
+                            }) {
                                 Text("Lưu", color = UriiColors.Primary)
                             }
                         },

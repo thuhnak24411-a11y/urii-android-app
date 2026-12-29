@@ -55,6 +55,10 @@ val hasReleaseSigning = releaseStoreFilePath.isNotEmpty() &&
     releaseKeyAlias.isNotEmpty() &&
     releaseKeyPassword.isNotEmpty()
 
+base {
+    archivesName.set("UriiShopping")
+}
+
 android {
     namespace = "com.urii.app"
     compileSdk = 37

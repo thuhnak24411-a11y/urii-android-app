@@ -2,12 +2,12 @@ package com.urii.app.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.core.net.toUri
 import java.io.ByteArrayOutputStream
 import com.urii.app.core.common.ApiResult
+import com.urii.app.core.common.UriiImageDecoder
 import com.urii.app.core.datastore.SessionStore
 import com.urii.app.core.datastore.SessionUser
 import com.urii.app.core.network.HttpErrorParser
@@ -74,7 +74,7 @@ class UriiRepository @Inject constructor(
     @Volatile private var mapsCache: CacheEntry<List<SampleMapDto>>? = null
     @Volatile private var blogsCache: CacheEntry<List<BlogDto>>? = null
 
-    private val catalogCacheTtlMs = 60_000L
+    private val catalogCacheTtlMs = 5 * 60_000L
 
     private fun <T> CacheEntry<T>?.freshOrNull(): T? =
         this?.takeIf { System.currentTimeMillis() - it.storedAtMs < catalogCacheTtlMs }?.data
@@ -83,6 +83,13 @@ class UriiRepository @Inject constructor(
     fun peekCachedProducts(): List<ProductDto>? = productsCache?.data
     fun peekCachedCategories(): List<CategoryDto>? = categoriesCache?.data
     fun peekCachedBlogs(): List<BlogDto>? = blogsCache?.data
+
+    fun clearMemoryCaches() {
+        productsCache = null
+        categoriesCache = null
+        mapsCache = null
+        blogsCache = null
+    }
 
     // ---- Catalog ----
     suspend fun getProducts(forceRefresh: Boolean = false): ApiResult<List<ProductDto>> {
@@ -304,6 +311,8 @@ class UriiRepository @Inject constructor(
     suspend fun markAllNotificationsRead(): ApiResult<Unit> = call { api.markAllNotificationsRead(); Unit }
 
     // ---- Profile & Upload ----
+    suspend fun getMe(): ApiResult<AuthUserDto> = call { api.getMe() }
+
     suspend fun updateProfile(request: UpdateProfileRequest): ApiResult<AuthUserDto> = call {
         val updated = api.updateMe(request)
         sessionStore.updateUser(
@@ -319,32 +328,9 @@ class UriiRepository @Inject constructor(
         updated
     }
 
-    suspend fun uploadImageUri(context: Context, uri: Uri): ApiResult<String> = call {
+    suspend fun uploadImageUri(context: Context, uri: Uri, maxEdge: Int = 1600): ApiResult<String> = call {
         val (mime, bytes) = withContext(Dispatchers.IO) {
-            val resolver = context.contentResolver
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                ?: throw IllegalStateException("Không đọc được file ảnh đã chọn.")
-
-            val maxEdge = 1600
-            var sampleSize = 1
-            while (bounds.outWidth / sampleSize > maxEdge * 2 || bounds.outHeight / sampleSize > maxEdge * 2) {
-                sampleSize *= 2
-            }
-            val decoded = resolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
-            } ?: throw IllegalStateException("Không giải mã được file ảnh đã chọn.")
-
-            val scale = minOf(1f, maxEdge.toFloat() / maxOf(decoded.width, decoded.height).coerceAtLeast(1))
-            val bitmap = if (scale < 1f) {
-                val w = (decoded.width * scale).toInt().coerceAtLeast(1)
-                val h = (decoded.height * scale).toInt().coerceAtLeast(1)
-                Bitmap.createScaledBitmap(decoded, w, h, true).also {
-                    if (it != decoded) decoded.recycle()
-                }
-            } else {
-                decoded
-            }
+            val bitmap = UriiImageDecoder.decodeSoftwareBitmap(context, uri, maxEdge = maxEdge)
             try {
                 val out = ByteArrayOutputStream()
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out)
@@ -365,6 +351,17 @@ class UriiRepository @Inject constructor(
     suspend fun askAi(message: String): ApiResult<String> = call {
         api.askAi(ChatAiRequest(message = message.trim())).text.ifBlank {
             "Xin lỗi, trợ lý AI chưa phản hồi được lúc này."
+        }
+    }
+    suspend fun askAiRich(
+        message: String,
+        history: List<ChatHistoryTurnDto> = emptyList()
+    ): ApiResult<ChatAiResponse> = call {
+        val res = api.askAi(ChatAiRequest(message = message.trim(), history = history))
+        if (res.text.isBlank()) {
+            res.copy(reply = "Xin lỗi, trợ lý AI chưa phản hồi được lúc này.")
+        } else {
+            res
         }
     }
     suspend fun createOrGetChatSession(sessionId: String? = null): ApiResult<ChatSessionDto> = call {

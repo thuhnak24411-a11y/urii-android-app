@@ -7,13 +7,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.urii.app.core.datastore.UriiSettingsStore
 import com.urii.app.core.designsystem.UriiTheme
 import com.urii.app.core.navigation.UriiNavHost
 import com.urii.app.feature.auth.MobileOAuthBus
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var settingsStore: UriiSettingsStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleOAuthDeepLink(intent)
@@ -22,7 +30,22 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         setContent {
-            UriiTheme {
+            val appSettings by settingsStore.settings.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val useDarkTheme = when (appSettings.themeMode) {
+                "dark" -> true
+                "light" -> false
+                else -> systemDark
+            }
+            SideEffect {
+                val style = if (useDarkTheme) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            UriiTheme(darkTheme = useDarkTheme) {
                 UriiNavHost()
             }
         }

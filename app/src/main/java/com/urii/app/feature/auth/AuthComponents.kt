@@ -4,13 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -19,14 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,40 +114,13 @@ fun UriiPrimaryButton(
     enabled: Boolean = true,
     loading: Boolean = false
 ) {
-    Button(
+    com.urii.app.core.designsystem.UriiGradientButton(
+        text = text,
         onClick = onClick,
-        enabled = enabled && !loading,
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = UriiColors.Primary,
-            contentColor = UriiColors.OnPrimary,
-            disabledContainerColor = UriiColors.Primary.copy(alpha = 0.45f),
-            disabledContentColor = UriiColors.OnPrimary
-        ),
-        elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 3.dp,
-            pressedElevation = 1.dp,
-            disabledElevation = 0.dp
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-    ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = UriiColors.OnPrimary
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-    }
+        modifier = modifier,
+        enabled = enabled,
+        loading = loading
+    )
 }
 
 @Composable
@@ -303,15 +271,15 @@ fun GuestAuthBottomSheet(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = UriiColors.PrimaryContainer,
+                        color = UriiColors.Cream,
                         border = BorderStroke(1.dp, UriiColors.SoftTaglineBorder),
                         modifier = Modifier.size(44.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.PersonOutline,
-                            contentDescription = null,
-                            tint = UriiColors.Primary,
-                            modifier = Modifier.padding(10.dp)
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(id = com.urii.app.R.drawable.urii_mascot_wave),
+                            contentDescription = "Urii Mascot",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.padding(6.dp)
                         )
                     }
                     Text(

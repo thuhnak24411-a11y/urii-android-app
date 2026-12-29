@@ -156,11 +156,14 @@ fun CustomOrderFormScreen(
     var phone by remember(user?.id) { mutableStateOf(user?.phone.orEmpty()) }
     var email by remember(user?.id) { mutableStateOf(user?.email.orEmpty()) }
     var requestName by remember { mutableStateOf("") }
-    var size by remember { mutableStateOf("20x20cm") }
+    var widthValue by remember { mutableStateOf("20") }
+    var heightValue by remember { mutableStateOf("20") }
+    var sizeUnit by remember { mutableStateOf("cm") }
     var beadType by remember { mutableStateOf("Midi 5mm") }
     var description by remember { mutableStateOf("") }
     var imageUrl by remember { mutableStateOf("") }
     var uploading by remember { mutableStateOf(false) }
+    var submitted by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -188,11 +191,78 @@ fun CustomOrderFormScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             state.error?.let { UriiBannerNotice(it, NoticeTone.ERROR) }
-            UriiFormField(fullName, { fullName = it }, "Họ tên", "Nguyễn Minh Anh")
-            UriiFormField(phone, { phone = it }, "Số điện thoại", "0901234567")
-            UriiFormField(email, { email = it }, "Email", "ban@example.com")
-            UriiFormField(requestName, { requestName = it }, "Tên mẫu đặt làm", "Móc khóa mèo thần tài...")
-            UriiFormField(size, { size = it }, "Kích thước", "VD: 20x20cm")
+            UriiFormField(
+                fullName, { fullName = it }, "Họ tên *", "Nguyễn Minh Anh",
+                errorText = if (submitted && fullName.isBlank()) "Vui lòng nhập họ tên" else null
+            )
+            UriiFormField(
+                phone, { phone = it }, "Số điện thoại *", "0901234567",
+                errorText = if (submitted && phone.isBlank()) "Vui lòng nhập số điện thoại" else null
+            )
+            UriiFormField(
+                email, { email = it }, "Email *", "ban@example.com",
+                errorText = if (submitted && email.isBlank()) "Vui lòng nhập email" else null
+            )
+            UriiFormField(
+                requestName, { requestName = it }, "Tên mẫu đặt làm *", "Móc khóa mèo thần tài...",
+                errorText = if (submitted && requestName.isBlank()) "Vui lòng nhập tên mẫu đặt làm" else null
+            )
+
+            // Size: Unit chips + Width & Height side-by-side on 1 row
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Kích thước *",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = UriiColors.OnSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("cm", "mm", "ô").forEach { unit ->
+                            val selected = sizeUnit == unit
+                            Surface(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+                                color = if (selected) UriiColors.Primary else UriiColors.SurfaceCard,
+                                border = if (selected) null else BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                                modifier = Modifier.clickable { sizeUnit = unit }
+                            ) {
+                                Text(
+                                    text = unit,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) UriiColors.OnPrimary else UriiColors.OnSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    UriiFormField(
+                        value = widthValue,
+                        onValueChange = { widthValue = it },
+                        label = "Chiều rộng ($sizeUnit)",
+                        placeholder = "VD: 20",
+                        errorText = if (submitted && widthValue.isBlank()) "Nhập chiều rộng" else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    UriiFormField(
+                        value = heightValue,
+                        onValueChange = { heightValue = it },
+                        label = "Chiều cao ($sizeUnit)",
+                        placeholder = "VD: 20",
+                        errorText = if (submitted && heightValue.isBlank()) "Nhập chiều cao" else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
             UriiFormField(beadType, { beadType = it }, "Loại hạt", "VD: Mini 2.6mm / Midi 5mm")
             UriiFormField(description, { description = it }, "Mô tả chi tiết", "Màu sắc, ghi chú riêng...")
 
@@ -212,10 +282,15 @@ fun CustomOrderFormScreen(
             UriiPrimaryButton(
                 text = "Gửi yêu cầu báo giá",
                 loading = state.submitting,
-                enabled = requestName.isNotBlank() && fullName.isNotBlank() && phone.isNotBlank() && email.isNotBlank(),
                 onClick = {
+                    submitted = true
+                    if (fullName.isBlank() || phone.isBlank() || email.isBlank() || requestName.isBlank() || widthValue.isBlank() || heightValue.isBlank()) {
+                        onShowMessage("Vui lòng điền đầy đủ các trường bắt buộc (*).")
+                        return@UriiPrimaryButton
+                    }
+                    val combinedSize = "${widthValue.trim()}x${heightValue.trim()}$sizeUnit"
                     viewModel.submit(
-                        CreateCustomOrderRequest(fullName, phone, email, requestName, size, beadType, description, imageUrl = imageUrl),
+                        CreateCustomOrderRequest(fullName, phone, email, requestName, combinedSize, beadType, description, imageUrl = imageUrl),
                         onDone = onOpenHistory
                     )
                 }
@@ -234,7 +309,7 @@ fun CustomOrderHistoryScreen(
     LaunchedEffect(Unit) { viewModel.loadHistory() }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
-        UriiTopBar("Lịch sử Custom Order", onBack = onBack)
+        UriiTopBar("Lịch sử đặt theo yêu cầu", onBack = onBack)
         when {
             state.loading -> UriiLoadingView()
             state.error != null -> UriiErrorView(state.error!!, viewModel::loadHistory)
@@ -279,7 +354,7 @@ fun CustomOrderDetailScreen(
     LaunchedEffect(state.toast) { state.toast?.let { onShowMessage(it); viewModel.consumeToast() } }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
-        UriiTopBar("Chi tiết Custom Order", onBack = onBack)
+        UriiTopBar("Chi tiết đặt theo yêu cầu", onBack = onBack)
         when {
             state.loading -> UriiLoadingView()
             state.error != null -> UriiErrorView(state.error!!, onRetry = { viewModel.loadDetail(id) })

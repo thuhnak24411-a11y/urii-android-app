@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -56,6 +58,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.urii.app.R
 import com.urii.app.core.designsystem.NunitoRoundedFontFamily
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiTheme
@@ -65,6 +68,7 @@ import com.urii.app.feature.account.AddressBookScreen
 import com.urii.app.feature.account.MyReviewsScreen
 import com.urii.app.feature.account.NotificationsScreen
 import com.urii.app.feature.account.ProfileEditScreen
+import com.urii.app.feature.account.SettingsScreen
 import com.urii.app.feature.account.VouchersScreen
 import com.urii.app.feature.auth.ForgotPasswordScreen
 import com.urii.app.feature.auth.GoogleCredentialHelper
@@ -91,7 +95,7 @@ import com.urii.app.feature.home.HomeScreen
 import com.urii.app.feature.maps.CreateMapScreen
 import com.urii.app.feature.maps.MapDetailScreen
 import com.urii.app.feature.maps.SampleMapsScreen
-import com.urii.app.feature.pixelstudio.PixelStudioScreen
+import com.urii.app.feature.pixelstudio.UriiGameEntryScreen
 import com.urii.app.feature.splash.SplashScreen
 import com.urii.app.feature.support.SupportChatScreen
 import kotlinx.coroutines.launch
@@ -153,9 +157,18 @@ fun UriiNavHost(
         )
     }
 
+    val showChatFab = selectedTab == BottomNavTab.HOME || selectedTab == BottomNavTab.CREATE
+
     Scaffold(
         containerColor = UriiColors.Surface,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (showChatFab) {
+                UriiChatbotFab(
+                    onClick = { navController.navigate(UriiRoute.SupportChat) { launchSingleTop = true } }
+                )
+            }
+        },
         bottomBar = {
             if (showBottomBar) {
                 UriiFloatingBottomBar(
@@ -178,7 +191,9 @@ fun UriiNavHost(
         NavHost(
             navController = navController,
             startDestination = UriiRoute.Splash,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             composable<UriiRoute.Splash> {
                 SplashScreen(
@@ -306,7 +321,8 @@ fun UriiNavHost(
                 CartScreen(
                     onBack = { navController.popBackStack() },
                     onCheckout = { navController.navigate(UriiRoute.Checkout) },
-                    onShowMessage = showMessage
+                    onShowMessage = showMessage,
+                    onOpenProduct = { id -> navController.navigate(UriiRoute.ProductDetail(id)) }
                 )
             }
             composable<UriiRoute.Checkout> {
@@ -321,7 +337,8 @@ fun UriiNavHost(
                         navController.navigate(UriiRoute.VietQr(orderId)) {
                             popUpTo<UriiRoute.Cart> { inclusive = true }
                         }
-                    }
+                    },
+                    onOpenAddressBook = { navController.navigate(UriiRoute.AddressBook) }
                 )
             }
             composable<UriiRoute.VietQr> { entry ->
@@ -337,7 +354,8 @@ fun UriiNavHost(
             composable<UriiRoute.Orders> {
                 OrdersScreen(
                     onOpenOrderDetail = { slug -> navController.navigate(UriiRoute.OrderDetail(slug)) },
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onOpenProduct = { id -> navController.navigate(UriiRoute.ProductDetail(id)) }
                 )
             }
             composable<UriiRoute.OrderDetail> { entry ->
@@ -347,7 +365,9 @@ fun UriiNavHost(
                     onBack = { navController.popBackStack() },
                     onOpenVietQr = { orderId -> navController.navigate(UriiRoute.VietQr(orderId)) },
                     onOpenReviews = { navController.navigate(UriiRoute.MyReviews) },
-                    onShowMessage = showMessage
+                    onShowMessage = showMessage,
+                    onOpenProduct = { id -> navController.navigate(UriiRoute.ProductDetail(id)) },
+                    onOpenAddressBook = { navController.navigate(UriiRoute.AddressBook) }
                 )
             }
             composable<UriiRoute.Maps> { entry ->
@@ -374,7 +394,11 @@ fun UriiNavHost(
                 )
             }
             composable<UriiRoute.CreateMap> {
-                CreateMapScreen(onBack = { navController.popBackStack() }, onShowMessage = showMessage)
+                CreateMapScreen(
+                    onBack = { navController.popBackStack() },
+                    onShowMessage = showMessage,
+                    onOpenProduct = { id -> navController.navigate(UriiRoute.ProductDetail(id)) }
+                )
             }
             composable<UriiRoute.CustomOrderForm> {
                 CustomOrderFormScreen(
@@ -437,6 +461,7 @@ fun UriiNavHost(
                     onOpenSupport = { navController.navigate(UriiRoute.SupportChat) },
                     onOpenAbout = { navController.navigate(UriiRoute.About) },
                     onOpenPixelStudio = { navController.navigate(UriiRoute.PixelStudio) },
+                    onOpenSettings = { navController.navigate(UriiRoute.Settings) },
                     onLogout = {
                         GoogleCredentialHelper.signOutForAccountSwitch(context, currentUser?.email)
                         sessionViewModel.logout()
@@ -457,18 +482,118 @@ fun UriiNavHost(
                 MyReviewsScreen(onBack = { navController.popBackStack() }, onShowMessage = showMessage)
             }
             composable<UriiRoute.Notifications> {
-                NotificationsScreen(onBack = { navController.popBackStack() })
+                NotificationsScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigateUrl = { rawUrl, categoryId ->
+                        val url = rawUrl.orEmpty().trim()
+                        when {
+                            url.startsWith("/account/orders/") -> {
+                                val slug = url.removePrefix("/account/orders/").substringBefore("?")
+                                if (slug.isNotBlank()) navController.navigate(UriiRoute.OrderDetail(slug))
+                                else navController.navigate(UriiRoute.Orders)
+                            }
+                            url.startsWith("/orders") || categoryId == "order" -> navController.navigate(UriiRoute.Orders)
+                            url.startsWith("/custom-orders/") -> {
+                                val id = url.removePrefix("/custom-orders/").substringBefore("?")
+                                if (id.isNotBlank()) navController.navigate(UriiRoute.CustomOrderDetail(id))
+                                else navController.navigate(UriiRoute.CustomOrderHistory)
+                            }
+                            url.startsWith("/custom-order") || categoryId == "custom_order" -> navController.navigate(UriiRoute.CustomOrderHistory)
+                            url.startsWith("/vouchers") || categoryId == "promotion" -> navController.navigate(UriiRoute.Vouchers)
+                            url.startsWith("/chat") || categoryId == "support" -> navController.navigate(UriiRoute.SupportChat)
+                            url.startsWith("/blog") || categoryId == "community" -> navController.navigate(UriiRoute.BlogList("all"))
+                            url.startsWith("/product-detail/") -> {
+                                val id = url.removePrefix("/product-detail/").substringBefore("?")
+                                if (id.isNotBlank()) navController.navigate(UriiRoute.ProductDetail(id))
+                            }
+                            url.startsWith("/products") || categoryId == "catalog" -> navController.navigate(UriiRoute.Products())
+                            url.startsWith("/sample-maps") -> navController.navigate(UriiRoute.Maps())
+                            url.startsWith("/account") || categoryId == "account" -> navController.navigate(UriiRoute.ProfileEdit)
+                            else -> navController.navigate(UriiRoute.Home)
+                        }
+                    }
+                )
             }
             composable<UriiRoute.About> {
-                AboutPoliciesScreen(onBack = { navController.popBackStack() })
+                AboutPoliciesScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSupport = { navController.navigate(UriiRoute.SupportChat) }
+                )
+            }
+            composable<UriiRoute.Settings> {
+                SettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    onShowMessage = showMessage,
+                    onLogout = {
+                        GoogleCredentialHelper.signOutForAccountSwitch(context, currentUser?.email)
+                        sessionViewModel.logout()
+                        navController.navigate(UriiRoute.Welcome) { popUpTo(0) { inclusive = true } }
+                    }
+                )
             }
             composable<UriiRoute.SupportChat> {
-                SupportChatScreen(onBack = { navController.popBackStack() })
+                SupportChatScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigateTargetUrl = { rawUrl ->
+                        val url = rawUrl.trim()
+                        when {
+                            url.startsWith("/product-detail/") -> {
+                                val id = url.removePrefix("/product-detail/").substringBefore("?")
+                                if (id.isNotBlank()) navController.navigate(UriiRoute.ProductDetail(id))
+                            }
+                            url.startsWith("/sample-maps-detail") -> {
+                                val id = url.substringAfter("id=", "").substringBefore("&")
+                                if (id.isNotBlank()) navController.navigate(UriiRoute.MapDetail(id))
+                                else navController.navigate(UriiRoute.Maps())
+                            }
+                            url.startsWith("/sample-maps") -> navController.navigate(UriiRoute.Maps())
+                            url.startsWith("/custom-order") -> navController.navigate(UriiRoute.CustomOrderForm)
+                            url.startsWith("/orders") -> navController.navigate(UriiRoute.Orders)
+                            url.startsWith("/vouchers") -> navController.navigate(UriiRoute.Vouchers)
+                            url.startsWith("/blog-list") -> navController.navigate(UriiRoute.BlogList("all"))
+                            url.startsWith("/checkout") -> navController.navigate(UriiRoute.Checkout)
+                            url.startsWith("/products") -> {
+                                val cat = url.substringAfter("category=", "").substringBefore("&").ifBlank { null }
+                                navController.navigate(UriiRoute.Products(categoryId = cat))
+                            }
+                            url.startsWith("/support") -> navController.navigate(UriiRoute.About)
+                        }
+                    }
+                )
             }
             composable<UriiRoute.PixelStudio> {
-                PixelStudioScreen(onBack = { navController.popBackStack() }, onShowMessage = showMessage)
+                UriiGameEntryScreen(onBack = { navController.popBackStack() }, onShowMessage = showMessage)
             }
         }
+    }
+}
+
+/**
+ * Floating AI Chatbot button using the official `urii_mascot_face` avatar.
+ */
+@Composable
+private fun UriiChatbotFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = CircleShape,
+        color = UriiColors.Cream,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.8.dp, UriiColors.Primary),
+        modifier = modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(id = R.drawable.urii_mascot_face),
+            contentDescription = "Mở Trợ lý AI Urii",
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(5.dp)
+        )
     }
 }
 
@@ -494,8 +619,8 @@ fun UriiFloatingBottomBar(
             shape = RoundedCornerShape(33.dp),
             color = UriiColors.SurfaceCard,
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-            border = BorderStroke(0.5.dp, UriiColors.OutlineVariant.copy(alpha = 0.5f)),
+            shadowElevation = 6.dp,
+            border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(66.dp)
@@ -511,7 +636,7 @@ fun UriiFloatingBottomBar(
                     val isSelected = tab == selectedTab
                     val label = stringResource(tab.labelRes)
                     val containerColor by animateColorAsState(
-                        targetValue = if (isSelected) UriiColors.PrimaryContainer else Color.Transparent,
+                        targetValue = if (isSelected) UriiColors.Cream else Color.Transparent,
                         animationSpec = tween(durationMillis = 200),
                         label = "navPillBg"
                     )

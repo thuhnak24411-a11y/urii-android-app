@@ -128,12 +128,13 @@ fun LoginScreen(
 
     val anySocialBusy = state.isLoading || state.isGoogleLoading || state.isFacebookLoading
 
-    UriiSoftBackdrop {
+    UriiSoftBackdrop(showTopCheckerboard = true) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = UriiSpacing.PageMargin, vertical = UriiSpacing.Sm),
+                .padding(top = 20.dp, bottom = UriiSpacing.Sm)
+                .padding(horizontal = UriiSpacing.PageMargin),
             verticalArrangement = Arrangement.spacedBy(UriiSpacing.Md)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,18 +158,18 @@ fun LoginScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.urii_logo_full),
+                    painter = painterResource(id = R.drawable.urii_logo_brand),
                     contentDescription = "Urii",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .widthIn(max = 148.dp)
+                        .widthIn(max = 158.dp)
                         .fillMaxWidth()
-                        .height(78.dp)
+                        .height(82.dp)
                 )
                 Text(
                     text = "Chào mừng trở lại!",
                     style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = UriiColors.Primary
+                    color = UriiColors.PrimaryDark
                 )
                 Text(
                     text = "Đăng nhập để mua hạt ủi, lưu map mẫu và theo dõi đơn hàng.",

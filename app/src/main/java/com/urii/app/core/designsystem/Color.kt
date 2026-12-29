@@ -1,57 +1,90 @@
 package com.urii.app.core.designsystem
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
+/**
+ * Official Urii brand palette — Cute Handmade · Retro Checkerboard · Warm & Playful.
+ * Derived directly from the official Urii logo and mascot.
+ */
 object UriiColors {
-    val Primary = Color(0xFF840001)
+    // Core brand colors
+    val Primary = Color(0xFFB20D16)            // Đỏ thương hiệu Urii
+    val PrimaryDark = Color(0xFF7D1018)        // Đỏ rượu vang nhấn đậm
     val OnPrimary = Color(0xFFFFFFFF)
-    val PrimaryContainer = Color(0xFFFFEDEA)
-    val OnPrimaryContainer = Color(0xFF690001)
+    val PrimaryContainer = Color(0xFFF5D5D0)   // Hồng phấn thương hiệu
+    val OnPrimaryContainer = Color(0xFF7D1018)
 
-    val Secondary = Color(0xFFB00103)
+    val Secondary = Color(0xFFA8000A)          // Đỏ đậm bổ trợ
     val OnSecondary = Color(0xFFFFFFFF)
 
-    val Cream = Color(0xFFFDEDBF)
-    val OnCream = Color(0xFF410000)
+    val Cream = Color(0xFFFFF0C2)              // Kem vàng thương hiệu
+    val OnCream = Color(0xFF54252A)
 
-    val Surface = Color(0xFFFFFAF8)
+    // Surfaces & text (warm ivory base, high-contrast burgundy-brown text)
+    val Surface = Color(0xFFFFFAF0)            // Trắng ngà nền chính
     val SurfaceCard = Color(0xFFFFFFFF)
-    val SurfaceContainer = Color(0xFFF0EDED)
-    val SurfaceContainerHigh = Color(0xFFE6E1E1)
+    val SurfaceContainer = Color(0xFFFFF5E4)   // Kem nhạt ấm
+    val SurfaceContainerHigh = Color(0xFFF5E6D3)
 
-    val OnSurface = Color(0xFF1F1D1D)
-    val OnSurfaceVariant = Color(0xFF4A4E54)
+    val OnSurface = Color(0xFF54252A)          // Nâu đỏ tương phản cao
+    val OnSurfaceVariant = Color(0xFF7A5357)   // Nâu đỏ trầm cho mô tả phụ
 
-    val Outline = Color(0xFFC8C2C2)
-    val OutlineVariant = Color(0xFFDFD8D8)
+    val Outline = Color(0xFFD9C0BA)
+    val OutlineVariant = Color(0xFFEAD7D1)
 
-    val Success = Color(0xFF1B6E2D)
+    // Semantic feedback
+    val Success = Color(0xFF1F6E35)
     val OnSuccess = Color(0xFFFFFFFF)
-    val SuccessContainer = Color(0xFFE6F4EA)
-    val OnSuccessContainer = Color(0xFF0F471C)
+    val SuccessContainer = Color(0xFFE8F5E9)
+    val OnSuccessContainer = Color(0xFF145024)
 
-    val Warning = Color(0xFFA15C00)
+    val Warning = Color(0xFF9A5B00)
     val OnWarning = Color(0xFFFFFFFF)
-    val WarningContainer = Color(0xFFFEF3C7)
-    val OnWarningContainer = Color(0xFF6B3B00)
+    val WarningContainer = Color(0xFFFFF0C2)
+    val OnWarningContainer = Color(0xFF663B00)
 
-    val Error = Color(0xFFBA1A1A)
+    val Error = Color(0xFFA8000A)
     val OnError = Color(0xFFFFFFFF)
-    val ErrorContainer = Color(0xFFFFDAD6)
-    val OnErrorContainer = Color(0xFF690005)
+    val ErrorContainer = Color(0xFFFCE4E2)
+    val OnErrorContainer = Color(0xFF6E0810)
 
-    // Soft pastel Welcome concept tokens shared across the app
-    val HeroCream = Color(0xFFFEFBF6)
-    val SoftCardBorder = Color(0xFFF3E7E5)
-    val SoftDivider = Color(0xFFF2DDD9)
-    val SoftInputBg = Color(0xFFFBF5F3)
-    val SoftBlushTint = Color(0xFFFFF1EE)
-    val SoftTaglineBorder = Color(0xFFF6D9D5)
-    val SoftDotMuted = Color(0xFFF4CECB)
-    val SoftDotLight = Color(0xFFF9E2E0)
-    val SoftProductsTile = Color(0xFFFDEDED)
-    val SoftMapsTile = Color(0xFFFBF3E0)
-    val SoftOrderTile = Color(0xFFFFECE5)
-    val SoftLavenderTile = Color(0xFFEFEAFD)
-    val SoftSkyTile = Color(0xFFE5F1FD)
+    // Shared soft handmade tokens (kept compatible across all feature screens)
+    val HeroCream = Color(0xFFFFF8E8)
+    val SoftCardBorder = Color(0xFFEEDBD5)
+    val SoftDivider = Color(0xFFEAD2CC)
+    val SoftInputBg = Color(0xFFFFF6EA)
+    val SoftBlushTint = Color(0xFFFBEAE6)
+    val SoftTaglineBorder = Color(0xFFEFC5BE)
+    val SoftDotMuted = Color(0xFFE7B3AC)
+    val SoftDotLight = Color(0xFFF5D5D0)
+    val SoftProductsTile = Color(0xFFFBEAE6)
+    val SoftMapsTile = Color(0xFFFFF3CC)
+    val SoftOrderTile = Color(0xFFF9E2DC)
+    val SoftLavenderTile = Color(0xFFF5E4DF)
+    val SoftSkyTile = Color(0xFFFFF0C2)
+}
+
+/**
+ * Controlled brand gradients — use sparingly on primary CTAs and featured hero/banner areas only.
+ */
+object UriiGradients {
+    val BrandRed: Brush
+        get() = Brush.linearGradient(
+            colors = listOf(UriiColors.Primary, UriiColors.PrimaryDark)
+        )
+
+    val WarmCream: Brush
+        get() = Brush.linearGradient(
+            colors = listOf(UriiColors.Cream, UriiColors.Surface)
+        )
+
+    val HeroWarmBackdrop: Brush
+        get() = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to UriiColors.Cream.copy(alpha = 0.55f),
+                0.42f to UriiColors.Surface,
+                1.0f to UriiColors.Surface
+            )
+        )
 }

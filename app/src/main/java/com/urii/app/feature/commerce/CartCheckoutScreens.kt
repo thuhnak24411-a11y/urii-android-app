@@ -156,6 +156,7 @@ fun CartScreen(
     onBack: () -> Unit,
     onCheckout: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenProduct: (String) -> Unit = {},
     viewModel: CartViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -219,10 +220,19 @@ fun CartScreen(
                                     contentDescription = item.name,
                                     contentScale = ContentScale.Crop,
                                     error = painterResource(R.drawable.urii_logo_mark),
-                                    modifier = Modifier.size(64.dp).background(UriiColors.SurfaceContainer, MaterialTheme.shapes.small)
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .background(UriiColors.SurfaceContainer, MaterialTheme.shapes.small)
+                                        .clickable { onOpenProduct(item.productId) }
                                 )
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.displayName, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        item.displayName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.clickable { onOpenProduct(item.productId) }
+                                    )
                                     if (!item.variantName.isNullOrBlank()) {
                                         Text(item.variantName, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
                                     }
@@ -431,9 +441,11 @@ fun CheckoutScreen(
     onBack: () -> Unit,
     onOpenOrderDetail: (String) -> Unit,
     onOpenVietQr: (String) -> Unit,
+    onOpenAddressBook: () -> Unit = {},
     viewModel: CheckoutViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var submitted by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.load() }
     LaunchedEffect(state.createdCodOrderSlug) {
         state.createdCodOrderSlug?.let { onOpenOrderDetail(it) }
@@ -464,7 +476,16 @@ fun CheckoutScreen(
                 ) {
                     state.error?.let { UriiBannerNotice(it, NoticeTone.ERROR) }
 
-                    Text("Thông tin nhận hàng", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Thông tin nhận hàng", style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = onOpenAddressBook) {
+                            Text("+ Quản lý / thêm địa chỉ", color = UriiColors.Primary, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                     if (state.savedAddresses.isNotEmpty()) {
                         state.savedAddresses.forEach { addr ->
                             Surface(
@@ -480,9 +501,18 @@ fun CheckoutScreen(
                             }
                         }
                     }
-                    UriiFormField(state.name, viewModel::onName, "Họ tên người nhận", "Nguyễn Minh Anh")
-                    UriiFormField(state.phone, viewModel::onPhone, "Số điện thoại", "0901234567")
-                    UriiFormField(state.address, viewModel::onAddress, "Địa chỉ giao hàng", "Số nhà, đường, phường/xã, tỉnh/thành")
+                    UriiFormField(
+                        state.name, viewModel::onName, "Họ tên người nhận *", "Nguyễn Minh Anh",
+                        errorText = if (submitted && state.name.isBlank()) "Vui lòng nhập họ tên người nhận" else null
+                    )
+                    UriiFormField(
+                        state.phone, viewModel::onPhone, "Số điện thoại *", "0901234567",
+                        errorText = if (submitted && state.phone.isBlank()) "Vui lòng nhập số điện thoại" else null
+                    )
+                    UriiFormField(
+                        state.address, viewModel::onAddress, "Địa chỉ giao hàng *", "Số nhà, đường, phường/xã, tỉnh/thành",
+                        errorText = if (submitted && state.address.isBlank()) "Vui lòng nhập địa chỉ giao hàng" else null
+                    )
                     UriiFormField(state.note, viewModel::onNote, "Ghi chú (tuỳ chọn)", "Giao giờ hành chính...")
 
                     if (state.vouchers.isNotEmpty()) {
@@ -536,7 +566,10 @@ fun CheckoutScreen(
                         UriiPrimaryButton(
                             text = if (state.paymentMethod == "bank_transfer") "Đặt hàng & lấy mã VietQR" else "Xác nhận đặt hàng",
                             loading = state.submitting,
-                            onClick = viewModel::submitOrder
+                            onClick = {
+                                submitted = true
+                                viewModel.submitOrder()
+                            }
                         )
                     }
                 }
@@ -641,14 +674,54 @@ fun VietQrPaymentScreen(
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar("Thanh toán VietQR", onBack = onDoneToOrders)
         when {
-            state.loading -> UriiLoadingView()
-            state.error != null -> UriiErrorView(state.error!!, onRetry = { viewModel.start(orderId) })
-            state.payment != null -> {
-                val p = state.payment!!
+            state.loading -> UriiLoadingView(message = "Đang khởi tạo mã VietQR...")
+            state.error != null -> {
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    UriiBannerNotice(
+                        "Chưa tạo được mã QR động từ máy chủ (${state.error}). Bạn có thể thử lại hoặc chuyển khoản theo mã cố định bên dưới.",
+                        NoticeTone.WARNING
+                    )
+                    UriiStatusBadge("Chuyển khoản VietQR dự phòng", UriiColors.Cream, UriiColors.OnCream)
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = UriiColors.SurfaceCard,
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder)
+                    ) {
+                        androidx.compose.foundation.Image(
+                            painter = painterResource(R.drawable.urii_fixed_qr),
+                            contentDescription = "Mã QR chuyển khoản Urii",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(260.dp).padding(12.dp)
+                        )
+                    }
+                    Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CopyRow("Đơn vị nhận", "URII SHOPPING", null, onShowMessage, clipboard, scope)
+                            CopyRow("Nội dung CK (Mã đơn)", orderId, orderId, onShowMessage, clipboard, scope)
+                            Text(
+                                "Sau khi chuyển khoản ghi đúng nội dung mã đơn hàng, Urii sẽ xác nhận trong ít phút.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
+                        }
+                    }
+                    UriiPrimaryButton("Thử tải lại mã VietQR động", onClick = { viewModel.start(orderId) })
+                    UriiSecondaryButton("Xem đơn hàng của tôi", onClick = onDoneToOrders)
+                }
+            }
+            state.payment != null -> {
+                val p = state.payment!!
+                val resolvedQrUrl = remember(p) { buildWebVietQrUrl(p) }
+                val resolvedBankLabel = remember(p) { resolveVietQrBankName(p.bankCode, p.bankName) }
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     when (p.statusId) {
                         "paid" -> {
@@ -658,28 +731,48 @@ fun VietQrPaymentScreen(
                         }
                         "expired", "cancelled" -> {
                             UriiBannerNotice("Mã thanh toán đã hết hạn hoặc bị hủy.", NoticeTone.WARNING)
-                            UriiPrimaryButton("Quay lại đơn hàng", onClick = onDoneToOrders)
+                            UriiPrimaryButton("Tạo lại mã VietQR", onClick = { viewModel.start(orderId) })
+                            UriiSecondaryButton("Quay lại đơn hàng", onClick = onDoneToOrders)
                         }
                         else -> {
                             val mins = state.secondsLeft / 60
                             val secs = state.secondsLeft % 60
-                            UriiStatusBadge("Tự động kiểm tra mỗi 4s • Còn %02d:%02d".format(mins, secs), UriiColors.Cream, UriiColors.OnCream)
-                            Surface(shape = RoundedCornerShape(22.dp), color = UriiColors.SurfaceCard, shadowElevation = 3.dp, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder)) {
-                                AsyncImage(
-                                    model = p.qrCodeUrl,
-                                    contentDescription = "Mã VietQR",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(260.dp).padding(12.dp)
-                                )
+                            UriiStatusBadge("VietQR · SePay • Tự kiểm tra 4s • Còn %02d:%02d".format(mins, secs), UriiColors.Cream, UriiColors.OnCream)
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = UriiColors.SurfaceCard,
+                                shadowElevation = 3.dp,
+                                border = BorderStroke(1.dp, UriiColors.SoftCardBorder)
+                            ) {
+                                if (resolvedQrUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = resolvedQrUrl,
+                                        contentDescription = "Mã VietQR",
+                                        placeholder = painterResource(R.drawable.urii_fixed_qr),
+                                        error = painterResource(R.drawable.urii_fixed_qr),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(270.dp).padding(12.dp)
+                                    )
+                                } else {
+                                    androidx.compose.foundation.Image(
+                                        painter = painterResource(R.drawable.urii_fixed_qr),
+                                        contentDescription = "Mã VietQR Urii",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(270.dp).padding(12.dp)
+                                    )
+                                }
                             }
-                            Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, modifier = Modifier.fillMaxWidth()) {
+                            Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (p.bankName.isNotBlank() || p.bankCode.isNotBlank()) {
-                                        CopyRow("Ngân hàng", p.bankName.ifBlank { p.bankCode }, null, onShowMessage, clipboard, scope)
-                                    }
-                                    if (p.accountNumber.isNotBlank()) {
-                                        CopyRow("Số tài khoản", p.accountNumber, p.accountNumber, onShowMessage, clipboard, scope)
-                                    }
+                                    CopyRow("Ngân hàng", resolvedBankLabel, null, onShowMessage, clipboard, scope)
+                                    CopyRow(
+                                        "Số tài khoản",
+                                        p.accountNumber.ifBlank { "Tự động điền khi quét mã QR" },
+                                        p.accountNumber.takeIf { it.isNotBlank() },
+                                        onShowMessage,
+                                        clipboard,
+                                        scope
+                                    )
                                     if (p.accountName.isNotBlank()) {
                                         CopyRow("Chủ tài khoản", p.accountName, null, onShowMessage, clipboard, scope)
                                     }
@@ -687,6 +780,19 @@ fun VietQrPaymentScreen(
                                     CopyRow("Nội dung CK", p.paymentCode, p.paymentCode, onShowMessage, clipboard, scope)
                                 }
                             }
+                            Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.HeroCream, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Hướng dẫn thanh toán", style = MaterialTheme.typography.titleSmall, color = UriiColors.PrimaryDark)
+                                    Text(
+                                        "1. Mở ứng dụng Ngân hàng hoặc Ví điện tử hỗ trợ quét mã VietQR.\n" +
+                                            "2. Quét mã QR phía trên (hoặc sao chép Số TK, Số tiền và Nội dung CK).\n" +
+                                            "3. Giữ nguyên nội dung chuyển khoản để hệ thống tự động xác nhận đơn hàng 24/7.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = UriiColors.OnSurfaceVariant
+                                    )
+                                }
+                            }
+                            UriiPrimaryButton("Tôi đã chuyển khoản — Làm mới", onClick = { viewModel.start(orderId) })
                             UriiSecondaryButton("Kiểm tra đơn hàng", onClick = onDoneToOrders)
                         }
                     }
@@ -694,6 +800,41 @@ fun VietQrPaymentScreen(
             }
         }
     }
+}
+
+private val VIETQR_BANK_NAMES: Map<String, String> = mapOf(
+    "970422" to "MB Bank (Ngân hàng Quân Đội)",
+    "970436" to "Vietcombank",
+    "970415" to "VietinBank",
+    "970418" to "BIDV",
+    "970405" to "Agribank",
+    "970407" to "Techcombank",
+    "970432" to "VPBank",
+    "970416" to "ACB",
+    "970423" to "TPBank",
+    "970403" to "Sacombank"
+)
+
+private fun resolveVietQrBankName(bankCode: String, bankName: String): String {
+    if (bankName.isNotBlank()) return bankName
+    val code = bankCode.trim()
+    val known = VIETQR_BANK_NAMES[code]
+    return when {
+        known != null -> "$known ($code)"
+        code.isNotBlank() -> code
+        else -> "Ngân hàng nội địa (VietQR)"
+    }
+}
+
+private fun buildWebVietQrUrl(p: OrderPaymentInfoDto): String {
+    if (p.qrCodeUrl.isNotBlank()) return p.qrCodeUrl
+    val bank = p.bankCode.trim()
+    val acc = p.accountNumber.trim()
+    if (bank.isBlank() || acc.isBlank()) return ""
+    val addInfo = java.net.URLEncoder.encode(p.paymentCode, "UTF-8")
+    val accountName = java.net.URLEncoder.encode(p.accountName.trim(), "UTF-8")
+    val namePart = if (accountName.isNotBlank()) "&accountName=$accountName" else ""
+    return "https://img.vietqr.io/image/$bank-$acc-compact2.png?amount=${p.amountDue}&addInfo=$addInfo$namePart"
 }
 
 @Composable

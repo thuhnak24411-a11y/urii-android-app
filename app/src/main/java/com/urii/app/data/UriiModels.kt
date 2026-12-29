@@ -349,13 +349,22 @@ data class ReviewDto(
     val author: String? = null,
     val userName: String? = null,
     val avatar: String? = null,
+    val userAvatar: String? = null,
     val rating: Int = 5,
     val variantName: String? = null,
     val content: String = "",
     val createdAt: String? = null,
+    val images: List<String> = emptyList(),
+    val videos: List<String> = emptyList(),
     val media: List<EvidenceMediaDto> = emptyList(),
     val replies: List<ReviewReplyDto> = emptyList()
-)
+) {
+    val resolvedAvatar: String? get() = userAvatar?.takeIf { it.isNotBlank() } ?: avatar?.takeIf { it.isNotBlank() }
+    val allImages: List<String>
+        get() = (images + media.filter { it.type == "image" }.map { it.url }).filter { it.isNotBlank() }.distinct()
+    val allVideos: List<String>
+        get() = (videos + media.filter { it.type == "video" }.map { it.url }).filter { it.isNotBlank() }.distinct()
+}
 
 @Serializable
 data class EligibleReviewOrderDto(
@@ -548,6 +557,11 @@ data class ReactCommentRequest(
 data class NotificationDto(
     val id: String = "",
     val typeId: String = "",
+    val categoryId: String? = null,
+    val categoryLabel: String? = null,
+    val priority: String? = null,
+    val icon: String? = null,
+    val actionUrl: String? = null,
     val title: String? = null,
     val message: String? = null,
     val isRead: Boolean = false,
@@ -563,7 +577,9 @@ data class UpdateProfileRequest(
     val address: String? = null,
     val interests: String? = null,
     val gender: String? = null,
-    val avatar: String? = null
+    val avatar: String? = null,
+    val cover: String? = null,
+    val bio: String? = null
 )
 
 @Serializable
@@ -605,8 +621,32 @@ data class ChatSessionDto(
 )
 
 @Serializable
+data class ChatHistoryTurnDto(
+    val role: String, // user | model | assistant
+    val text: String
+)
+
+@Serializable
+data class ChatChipDto(
+    val label: String = "",
+    val action: String = ""
+) {
+    val resolvedAction: String get() = action.ifBlank { label }
+}
+
+@Serializable
+data class ChatMediaCardDto(
+    val title: String = "",
+    val subtitle: String? = null,
+    val image: String? = null,
+    val badge: String? = null,
+    val url: String = ""
+)
+
+@Serializable
 data class ChatAiRequest(
     val message: String,
+    val history: List<ChatHistoryTurnDto> = emptyList(),
     val context: String? = null
 )
 
@@ -614,7 +654,12 @@ data class ChatAiRequest(
 data class ChatAiResponse(
     val reply: String? = null,
     val response: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val targetUrl: String? = null,
+    val targetLabel: String? = null,
+    val isWarning: Boolean = false,
+    val chips: List<ChatChipDto> = emptyList(),
+    val mediaCards: List<ChatMediaCardDto> = emptyList()
 ) {
     val text: String get() = reply ?: response ?: message ?: ""
 }

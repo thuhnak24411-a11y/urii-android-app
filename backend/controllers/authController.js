@@ -18,10 +18,39 @@ const adminResetSending = new Set();
 const resetPurpose = req => req.passwordResetRole === 'admin' ? 'admin-reset-password' : 'reset-password';
 const adminOtpHash = (email, otp) => crypto.createHmac('sha256', process.env.JWT_SECRET).update('admin-reset:' + email + ':' + otp).digest('hex');
 const PROFILE_GENDERS = new Set(['', 'male', 'female', 'other', 'prefer_not_to_say']);
+const GENDER_ALIASES = {
+  nam: 'male',
+  male: 'male',
+  'nữ': 'female',
+  nu: 'female',
+  female: 'female',
+  'khác': 'other',
+  khac: 'other',
+  other: 'other',
+  prefer_not_to_say: 'prefer_not_to_say'
+};
+
+function normalizeProfileGender(value) {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim().toLowerCase();
+  if (trimmed === '') return '';
+  return Object.hasOwn(GENDER_ALIASES, trimmed) ? GENDER_ALIASES[trimmed] : trimmed;
+}
+
+function normalizeBirthDate(value) {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  const dashed = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
+  if (dashed) {
+    return `${dashed[1].padStart(2, '0')}/${dashed[2].padStart(2, '0')}/${dashed[3]}`;
+  }
+  return trimmed;
+}
 
 function isValidBirthDate(value) {
-  const vietnameseDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
-  const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const normalized = normalizeBirthDate(value);
+  const vietnameseDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(normalized);
+  const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
   const day = vietnameseDate ? Number(vietnameseDate[1]) : isoDate ? Number(isoDate[3]) : 0;
   const month = vietnameseDate ? Number(vietnameseDate[2]) : isoDate ? Number(isoDate[2]) : 0;
   const year = vietnameseDate ? Number(vietnameseDate[3]) : isoDate ? Number(isoDate[1]) : 0;
@@ -36,6 +65,19 @@ function isValidBirthDate(value) {
     && date <= today;
 }
 
+function isSafeProfileImageUrl(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/images/')) return !trimmed.includes('..') && !trimmed.includes('\\');
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function formatAuthUser(user) {
   if (!user) return null;
   return {
@@ -45,6 +87,8 @@ function formatAuthUser(user) {
     email: user.email,
     role: user.role,
     avatar: (!user.avatar || user.avatar.includes('googleusercontent.com')) ? '/images/avatar-non.jpg' : user.avatar,
+    cover: user.cover || '',
+    bio: user.bio || '',
     phone: user.phone || '',
     birth: user.birth || '',
     address: user.address || '',
@@ -495,10 +539,10 @@ exports.updateMe = async (req, res) => {
     return;
   }
 
-  const allowedFields = ['name', 'phone', 'birth', 'address', 'interests', 'gender', 'avatar', 'password'];
+  const allowedFields = ['name', 'phone', 'birth', 'address', 'interests', 'gender', 'avatar', 'cover', 'bio', 'password'];
   const updates = {};
   for (const field of allowedFields) {
-    if (Object.hasOwn(req.body, field)) {
+    if (Object.hasOwn(req.body, field) && req.body[field] !== null && req.body[field] !== undefined) {
       updates[field] = req.body[field];
     }
   }
@@ -521,11 +565,11 @@ exports.updateMe = async (req, res) => {
   }
 
   if (updates.birth !== undefined) {
-    if (typeof updates.birth !== 'string' || !isValidBirthDate(updates.birth.trim())) {
+    if (typeof updates.birth !== 'string' || !isValidBirthDate(updates.birth)) {
       res.status(400).json({ message: 'Ngày sinh là bắt buộc, phải hợp lệ và không được ở tương lai.' });
       return;
     }
-    updates.birth = updates.birth.trim();
+    updates.birth = normalizeBirthDate(updates.birth);
   }
 
   if (updates.interests !== undefined) {
@@ -536,10 +580,37 @@ exports.updateMe = async (req, res) => {
     updates.interests = updates.interests.trim();
   }
 
-  if (updates.gender !== undefined
-    && (typeof updates.gender !== 'string' || !PROFILE_GENDERS.has(updates.gender))) {
-    res.status(400).json({ message: 'Giới tính không hợp lệ.' });
-    return;
+  if (updates.bio !== undefined) {
+    if (typeof updates.bio !== 'string' || updates.bio.length > 300) {
+      res.status(400).json({ message: 'Tiểu sử không được vượt quá 300 ký tự.' });
+      return;
+    }
+    updates.bio = updates.bio.trim();
+  }
+
+  if (updates.avatar !== undefined) {
+    if (!isSafeProfileImageUrl(updates.avatar)) {
+      res.status(400).json({ message: 'Đường dẫn ảnh đại diện không hợp lệ.' });
+      return;
+    }
+    updates.avatar = updates.avatar.trim();
+  }
+
+  if (updates.cover !== undefined) {
+    if (updates.cover !== '' && !isSafeProfileImageUrl(updates.cover)) {
+      res.status(400).json({ message: 'Đường dẫn ảnh bìa không hợp lệ.' });
+      return;
+    }
+    updates.cover = updates.cover.trim();
+  }
+
+  if (updates.gender !== undefined) {
+    const normalizedGender = normalizeProfileGender(updates.gender);
+    if (typeof normalizedGender !== 'string' || !PROFILE_GENDERS.has(normalizedGender)) {
+      res.status(400).json({ message: 'Giới tính không hợp lệ.' });
+      return;
+    }
+    updates.gender = normalizedGender;
   }
 
 

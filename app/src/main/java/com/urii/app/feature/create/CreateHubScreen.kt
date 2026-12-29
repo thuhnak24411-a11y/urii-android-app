@@ -1,6 +1,7 @@
 package com.urii.app.feature.create
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,9 +36,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.urii.app.R
+import com.urii.app.core.designsystem.UriiCheckerboardStrip
 import com.urii.app.core.designsystem.UriiColors
+import com.urii.app.core.designsystem.UriiGradients
 import com.urii.app.core.designsystem.UriiSpacing
 import com.urii.app.core.designsystem.UriiTheme
 import com.urii.app.core.designsystem.UriiTopBar
@@ -53,7 +59,7 @@ fun CreateHubScreen(
     onOpenCustomOrder: () -> Unit,
     onOpenPixelStudio: () -> Unit,
     onOpenSavedMaps: () -> Unit,
-    onOpenCustomOrderHistory: () -> Unit
+    onOpenCustomOrderHistory: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -80,23 +86,43 @@ fun CreateHubScreen(
                 ) {
                     Column(
                         modifier = Modifier
-                            .background(
-                                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                    listOf(Color(0xFFFFF4F0), Color(0xFFFCE2E6))
-                                )
-                            )
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .fillMaxWidth()
+                            .background(UriiGradients.WarmCream)
                     ) {
-                        Text(
-                            text = "Không gian sáng tạo Urii",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color(0xFF410000)
-                        )
-                        Text(
-                            text = "Chọn công cụ bạn muốn để lên ý tưởng, chuyển ảnh thành map hạt ủi hoặc đặt làm thành phẩm theo yêu cầu.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF5A3B3B)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Không gian sáng tạo Urii",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = UriiColors.PrimaryDark
+                                )
+                                Text(
+                                    text = "Chọn công cụ bạn muốn để lên ý tưởng, chuyển ảnh thành map hạt ủi hoặc đặt làm thành phẩm theo yêu cầu.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = UriiColors.OnSurfaceVariant
+                                )
+                            }
+                            Image(
+                                painter = painterResource(R.drawable.sticker_girl_craft),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(64.dp)
+                            )
+                        }
+                        UriiCheckerboardStrip(
+                            rows = 1,
+                            squareSize = 8.dp,
+                            primaryColor = UriiColors.Primary,
+                            secondaryColor = UriiColors.Surface
                         )
                     }
                 }
@@ -108,7 +134,7 @@ fun CreateHubScreen(
                     description = "60+ mẫu Perler Beads theo độ khó Dễ, Trung bình, Khó — lưu và đổi tên dễ dàng.",
                     ctaLabel = "Khám phá map mẫu",
                     icon = Icons.Filled.GridView,
-                    iconBg = Color(0xFFFCE8EA),
+                    iconBg = UriiColors.SoftProductsTile,
                     iconTint = UriiColors.Primary,
                     onClick = onOpenSampleMaps
                 )
@@ -120,32 +146,32 @@ fun CreateHubScreen(
                     description = "Chọn ảnh yêu thích và chuyển đổi tự động sang bảng 295 mã màu hạt ủi chuẩn, xuất PDF.",
                     ctaLabel = "Tạo map ngay",
                     icon = Icons.Filled.AutoFixHigh,
-                    iconBg = Color(0xFFFDF3D7),
-                    iconTint = Color(0xFF7A4B00),
+                    iconBg = UriiColors.SoftMapsTile,
+                    iconTint = UriiColors.Warning,
                     onClick = onOpenCreateMap
                 )
             }
 
             item {
                 CreateFeatureCard(
-                    title = "Đặt làm riêng (Custom Order)",
+                    title = "Đặt theo yêu cầu",
                     description = "Gửi ý tưởng, ảnh tham khảo và kích thước mong muốn để đội ngũ Urii báo giá & thực hiện.",
                     ctaLabel = "Gửi yêu cầu đặt riêng",
                     icon = Icons.Filled.AutoAwesome,
-                    iconBg = Color(0xFFEFEAFD),
-                    iconTint = Color(0xFF4A3B7A),
+                    iconBg = UriiColors.SoftOrderTile,
+                    iconTint = UriiColors.PrimaryDark,
                     onClick = onOpenCustomOrder
                 )
             }
 
             item {
                 CreateFeatureCard(
-                    title = "Urii Pixel Studio",
-                    description = "Tự tay vẽ tranh pixel từng ô trực tiếp trên điện thoại, lưu bản nháp offline không cần mạng.",
-                    ctaLabel = "Mở Pixel Studio",
+                    title = "Urii Game",
+                    description = "Chơi Lật Thẻ Tìm Cặp, Hứng Hạt Nhựa và nhận Xu Urii mỗi ngày (1 xu = 1₫).",
+                    ctaLabel = "Vào Urii Game",
                     icon = Icons.Filled.VideogameAsset,
-                    iconBg = Color(0xFFE5F1FD),
-                    iconTint = Color(0xFF1E5082),
+                    iconBg = UriiColors.Cream,
+                    iconTint = UriiColors.OnSurface,
                     onClick = onOpenPixelStudio
                 )
             }
@@ -310,7 +336,6 @@ private fun CreateHubScreenPreview() {
             onOpenCustomOrder = {},
             onOpenPixelStudio = {},
             onOpenSavedMaps = {},
-            onOpenCustomOrderHistory = {}
-        )
+        ) {}
     }
 }

@@ -3,4 +3,5 @@
     <color name="urii_primary">#840001</color>
     <color name="urii_surface">#FFFAF8</color>
     <color name="urii_cream">#FDEDBF</color>
+    <color name="urii_launcher_bg">#FEEFD4</color>
 </resources>

@@ -1,0 +1,778 @@
+package com.urii.app.feature.pixelstudio
+
+import android.media.AudioManager
+import android.media.ToneGenerator
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.urii.app.R
+import com.urii.app.core.datastore.SessionStore
+import com.urii.app.core.datastore.UriiRewardsStore
+import com.urii.app.core.designsystem.UriiCheckerboardStrip
+import com.urii.app.core.designsystem.UriiColors
+import com.urii.app.core.designsystem.UriiGradients
+import com.urii.app.core.designsystem.UriiSpacing
+import com.urii.app.core.designsystem.UriiStatusBadge
+import com.urii.app.core.designsystem.UriiTopBar
+import com.urii.app.feature.auth.UriiPrimaryButton
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
+import javax.inject.Inject
+
+private enum class ActiveMiniGame { HUB, MEMORY_CARDS, CATCH_BEADS }
+
+private data class CardLevelConfig(
+    val level: Int,
+    val label: String,
+    val pairs: Int,
+    val cols: Int,
+    val timeSeconds: Int,
+    val baseCoins: Int,
+    val threeStarBonus: Int,
+)
+
+private val CARD_LEVELS = listOf(
+    CardLevelConfig(1, "Cấp 1 (Dễ)", 6, 3, 60, 150, 50),
+    CardLevelConfig(2, "Cấp 2 (Vừa)", 8, 4, 90, 250, 80),
+    CardLevelConfig(3, "Cấp 3 (Khó)", 10, 4, 120, 400, 120),
+)
+
+private val CARD_ART_POOL: List<Int> = listOf(
+    R.drawable.chat_sticker_01,
+    R.drawable.chat_sticker_02,
+    R.drawable.chat_sticker_04,
+    R.drawable.chat_sticker_09,
+    R.drawable.chat_sticker_10,
+    R.drawable.chat_sticker_11,
+    R.drawable.chat_sticker_12,
+    R.drawable.chat_sticker_14,
+    R.drawable.chat_sticker_19,
+    R.drawable.chat_sticker_20,
+    R.drawable.urii_mascot_wave,
+    R.drawable.img_urii_pixel_bow,
+    R.drawable.img_urii_iron_mini,
+)
+
+private data class MemoryCard(
+    val uid: Int,
+    val pairId: Int,
+    val imageRes: Int,
+    val isFaceUp: Boolean = false,
+    val isMatched: Boolean = false,
+)
+
+@HiltViewModel
+class UriiGameHubViewModel @Inject constructor(
+    val rewardsStore: UriiRewardsStore,
+    val sessionStore: SessionStore,
+) : ViewModel() {
+    fun refreshRewards() = rewardsStore.refresh(sessionStore.currentUser.value?.id)
+    fun awardGameCoins(amount: Int): Int = rewardsStore.awardGameCoins(sessionStore.currentUser.value?.id, amount)
+}
+
+@Composable
+fun UriiGameEntryScreen(
+    onBack: () -> Unit,
+    onShowMessage: (String) -> Unit,
+    hubViewModel: UriiGameHubViewModel = hiltViewModel(),
+) {
+    var mode by remember { mutableStateOf(ActiveMiniGame.HUB) }
+    val rewards by hubViewModel.rewardsStore.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { hubViewModel.refreshRewards() }
+
+    when (mode) {
+        ActiveMiniGame.HUB -> {
+            Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
+                UriiTopBar("Urii Game", onBack = onBack)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(UriiSpacing.PageMargin),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(UriiGradients.WarmCream),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(22.dp))
+                                            Text(
+                                                "${rewards.coins} Xu Urii",
+                                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                                color = UriiColors.PrimaryDark,
+                                            )
+                                        }
+                                        Text(
+                                            "Quy ước: 1 xu = 1₫ • Hôm nay đã kiếm ${rewards.dailyGameCoinsEarned}/${rewards.dailyGameCoinsCap} xu từ trò chơi",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = UriiColors.OnSurfaceVariant,
+                                        )
+                                    }
+                                    Image(
+                                        painter = painterResource(R.drawable.urii_mascot_wave),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(66.dp, 54.dp),
+                                    )
+                                }
+                                UriiCheckerboardStrip(rows = 1, squareSize = 8.dp, primaryColor = UriiColors.Primary, secondaryColor = UriiColors.Cream)
+                            }
+                        }
+                    }
+
+                    item {
+                        Text("Chọn trò chơi", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                    }
+
+                    item {
+                        GameChoiceCard(
+                            title = "Lật Thẻ Tìm Cặp",
+                            badge = "Mới • +150–520 xu",
+                            description = "Lật thẻ logo Urii tìm cặp sticker, mascot & hạt ủi đáng yêu. Tính giờ, combo x2, hiệu ứng và âm thanh vui nhộn!",
+                            icon = Icons.Filled.Style,
+                            tileBg = UriiColors.SoftProductsTile,
+                            onClick = { mode = ActiveMiniGame.MEMORY_CARDS },
+                        )
+                    }
+
+                    item {
+                        GameChoiceCard(
+                            title = "Hứng Hạt Nhựa",
+                            badge = "Mới • +140–420 xu",
+                            description = "Hứng hạt nhựa rơi từ cây Perler, ăn sao +50, đồng hồ +10s, nam châm, x2 điểm và né đá nứt!",
+                            icon = Icons.Filled.GridView,
+                            tileBg = UriiColors.Cream,
+                            onClick = { mode = ActiveMiniGame.CATCH_BEADS },
+                        )
+                    }
+
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = UriiColors.HeroCream,
+                            border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.sticker_cat_brown),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(44.dp),
+                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Nhiều mini-game mới sắp ra mắt!", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
+                                    Text("Tích lũy thật nhiều Xu Urii mỗi ngày nhé.", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ActiveMiniGame.MEMORY_CARDS -> {
+            MemoryCardGameScreen(
+                onBack = { mode = ActiveMiniGame.HUB },
+                onAwardCoins = { amount -> hubViewModel.awardGameCoins(amount) },
+                onShowMessage = onShowMessage,
+            )
+        }
+
+        ActiveMiniGame.CATCH_BEADS -> {
+            CatchBeadsGameScreen(
+                onBack = { mode = ActiveMiniGame.HUB },
+                onAwardCoins = { amount -> hubViewModel.awardGameCoins(amount) },
+                onShowMessage = onShowMessage,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GameChoiceCard(
+    title: String,
+    badge: String,
+    description: String,
+    icon: ImageVector,
+    tileBg: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = UriiColors.SurfaceCard,
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, UriiColors.SoftCardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tileBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = UriiColors.Primary, modifier = Modifier.size(28.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                UriiStatusBadge(badge, UriiColors.Cream, UriiColors.PrimaryDark)
+                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                Text(description, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = UriiColors.Primary)
+        }
+    }
+}
+
+@Composable
+private fun MemoryCardGameScreen(
+    onBack: () -> Unit,
+    onAwardCoins: (Int) -> Int,
+    onShowMessage: (String) -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val settingsPrefs = remember(context) { context.getSharedPreferences("urii_app_settings", android.content.Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    var levelIdx by remember { mutableIntStateOf(0) }
+    val config = CARD_LEVELS[levelIdx]
+    var soundOn by remember { mutableStateOf(settingsPrefs.getBoolean("game_sound_enabled", true)) }
+    val toneGen = remember { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 65) }.getOrNull() }
+    DisposableEffect(Unit) { onDispose { toneGen?.release() } }
+
+    fun playTone(tone: Int, durationMs: Int = 90) {
+        if (!soundOn) return
+        runCatching { toneGen?.startTone(tone, durationMs) }
+    }
+
+    fun buildDeck(cfg: CardLevelConfig): List<MemoryCard> {
+        val chosen = CARD_ART_POOL.shuffled().take(cfg.pairs)
+        var uid = 0
+        return chosen.flatMapIndexed { pairIdx, res ->
+            listOf(
+                MemoryCard(uid = uid++, pairId = pairIdx, imageRes = res),
+                MemoryCard(uid = uid++, pairId = pairIdx, imageRes = res),
+            )
+        }.shuffled()
+    }
+
+    var deck by remember(config.level) { mutableStateOf(buildDeck(config)) }
+    var firstIdx by remember(config.level) { mutableStateOf<Int?>(null) }
+    var lockBoard by remember(config.level) { mutableStateOf(false) }
+    var moves by remember(config.level) { mutableIntStateOf(0) }
+    var score by remember(config.level) { mutableIntStateOf(0) }
+    var combo by remember(config.level) { mutableIntStateOf(0) }
+    var timeLeft by remember(config.level) { mutableIntStateOf(config.timeSeconds) }
+    var gameEnded by remember(config.level) { mutableStateOf(false) }
+    var won by remember(config.level) { mutableStateOf(false) }
+    var earnedCoins by remember(config.level) { mutableIntStateOf(0) }
+    var popText by remember(config.level) { mutableStateOf<String?>(null) }
+    var hintUsed by remember(config.level) { mutableStateOf(false) }
+
+    fun restart() {
+        deck = buildDeck(config)
+        firstIdx = null
+        lockBoard = false
+        moves = 0
+        score = 0
+        combo = 0
+        timeLeft = config.timeSeconds
+        gameEnded = false
+        won = false
+        earnedCoins = 0
+        popText = null
+        hintUsed = false
+    }
+
+    // Countdown timer
+    LaunchedEffect(config.level, gameEnded) {
+        while (!gameEnded && timeLeft > 0) {
+            delay(1000.milliseconds)
+            timeLeft--
+        }
+        if (!gameEnded && timeLeft == 0) {
+            gameEnded = true
+            won = false
+            playTone(ToneGenerator.TONE_PROP_NACK, 260)
+        }
+    }
+
+    // Auto-clear floating pop text
+    LaunchedEffect(popText) {
+        if (popText != null) {
+            delay(850.milliseconds)
+            popText = null
+        }
+    }
+
+    val matchedPairs = deck.count { it.isMatched } / 2
+    val stars = when {
+        !won -> 0
+        moves <= config.pairs + 3 -> 3
+        moves <= config.pairs + 7 -> 2
+        else -> 1
+    }
+
+    fun onCardClick(idx: Int) {
+        if (lockBoard || gameEnded) return
+        val card = deck[idx]
+        if (card.isFaceUp || card.isMatched) return
+        playTone(ToneGenerator.TONE_PROP_BEEP, 55)
+        deck = deck.toMutableList().also { it[idx] = card.copy(isFaceUp = true) }
+
+        val prev = firstIdx
+        if (prev == null) {
+            firstIdx = idx
+            return
+        }
+        moves++
+        firstIdx = null
+        val prevCard = deck[prev]
+        if (prevCard.pairId == card.pairId) {
+            combo++
+            val pts = 100 * combo
+            score += pts
+            popText = if (combo >= 2) "x$combo COMBO! +$pts" else "CẶP ĐÚNG! +$pts"
+            playTone(ToneGenerator.TONE_PROP_ACK, 150)
+            deck = deck.toMutableList().also {
+                it[prev] = it[prev].copy(isMatched = true, isFaceUp = true)
+                it[idx] = it[idx].copy(isMatched = true, isFaceUp = true)
+            }
+            if (deck.all { it.isMatched }) {
+                won = true
+                gameEnded = true
+                val winStars = when {
+                    moves <= config.pairs + 3 -> 3
+                    moves <= config.pairs + 7 -> 2
+                    else -> 1
+                }
+                val reward = config.baseCoins + (if (winStars == 3) config.threeStarBonus else 0)
+                earnedCoins = onAwardCoins(reward)
+                playTone(ToneGenerator.TONE_CDMA_CONFIRM, 300)
+                if (earnedCoins > 0) onShowMessage("Chiến thắng! +$earnedCoins Xu Urii")
+            }
+        } else {
+            combo = 0
+            lockBoard = true
+            playTone(ToneGenerator.TONE_PROP_NACK, 100)
+            scope.launch {
+                delay(620L)
+                deck = deck.toMutableList().also {
+                    it[prev] = it[prev].copy(isFaceUp = false)
+                    it[idx] = it[idx].copy(isFaceUp = false)
+                }
+                lockBoard = false
+            }
+        }
+    }
+
+    val rows = (deck.size + config.cols - 1) / config.cols
+    val mins = timeLeft / 60
+    val secs = timeLeft % 60
+    val timerProgress = (timeLeft.toFloat() / config.timeSeconds.toFloat()).coerceIn(0f, 1f)
+
+    Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
+        UriiTopBar(
+            title = "Lật Thẻ Tìm Cặp",
+            onBack = onBack,
+            actions = {
+                IconButton(onClick = { soundOn = !soundOn }) {
+                    Icon(
+                        if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                        contentDescription = "Âm thanh",
+                        tint = UriiColors.PrimaryDark,
+                    )
+                }
+                IconButton(onClick = { restart() }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Chơi lại", tint = UriiColors.PrimaryDark)
+                }
+            },
+        )
+        UriiCheckerboardStrip(rows = 1, squareSize = 7.dp, primaryColor = UriiColors.Primary, secondaryColor = UriiColors.Cream)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = UriiSpacing.PageMargin, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Level selector
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CARD_LEVELS.forEachIndexed { i, cfg ->
+                    val selected = levelIdx == i
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) UriiColors.Primary else UriiColors.SurfaceCard,
+                        border = if (selected) null else BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { levelIdx = i },
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp)) {
+                            Text(
+                                cfg.label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (selected) UriiColors.OnPrimary else UriiColors.OnSurface,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Timer bar + Stats in unified Urii cream style
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = UriiColors.HeroCream,
+                border = BorderStroke(0.9.dp, UriiColors.SoftTaglineBorder),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Filled.Timer, null, tint = UriiColors.Primary, modifier = Modifier.size(16.dp))
+                            Text("%02d:%02d".format(mins, secs), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                        }
+                        Text("Điểm: $score", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.Primary)
+                        Text("Lượt: $moves • $matchedPairs/${config.pairs}", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
+                    }
+                    LinearProgressIndicator(
+                        progress = { timerProgress },
+                        color = if (timerProgress > 0.3f) UriiColors.Primary else UriiColors.Error,
+                        trackColor = UriiColors.Cream,
+                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp)),
+                    )
+                }
+            }
+
+            // Floating Pop Text + Board
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = UriiColors.Cream.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, UriiColors.SoftTaglineBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (r in 0 until rows) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (c in 0 until config.cols) {
+                                    val idx = r * config.cols + c
+                                    if (idx < deck.size) {
+                                        FlipMemoryCard(
+                                            card = deck[idx],
+                                            onClick = { onCardClick(idx) },
+                                            modifier = Modifier.weight(1f).aspectRatio(0.86f),
+                                        )
+                                    } else {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up feedback badge
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = popText != null,
+                    enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.6f),
+                    exit = fadeOut(tween(240)) + slideOutVertically { -it / 2 },
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = UriiColors.Primary,
+                        shadowElevation = 6.dp,
+                        border = BorderStroke(2.dp, UriiColors.Cream),
+                    ) {
+                        Text(
+                            text = popText.orEmpty(),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp),
+                            color = UriiColors.Cream,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+
+            // Bottom Hint & Shuffle bar
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (hintUsed) UriiColors.SurfaceContainer else UriiColors.Cream,
+                    border = BorderStroke(0.9.dp, UriiColors.SoftTaglineBorder),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(enabled = !hintUsed && !lockBoard && !gameEnded) {
+                            hintUsed = true
+                            lockBoard = true
+                            deck = deck.map { if (!it.isMatched) it.copy(isFaceUp = true) else it }
+                            playTone(ToneGenerator.TONE_PROP_BEEP2, 120)
+                            scope.launch {
+                                delay(1100L)
+                                deck = deck.map { if (!it.isMatched) it.copy(isFaceUp = false) else it }
+                                firstIdx = null
+                                lockBoard = false
+                            }
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 11.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Lightbulb, null, tint = UriiColors.PrimaryDark, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (hintUsed) "Đã gợi ý" else "Gợi ý (1 lần)", style = MaterialTheme.typography.labelLarge, color = UriiColors.PrimaryDark)
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = UriiColors.SoftProductsTile,
+                    border = BorderStroke(0.9.dp, UriiColors.SoftTaglineBorder),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(enabled = !lockBoard && !gameEnded) {
+                            deck = deck.shuffled()
+                            firstIdx = null
+                            playTone(ToneGenerator.TONE_PROP_BEEP, 70)
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 11.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Shuffle, null, tint = UriiColors.Primary, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Xáo bài", style = MaterialTheme.typography.labelLarge, color = UriiColors.Primary)
+                    }
+                }
+            }
+        }
+    }
+
+    if (gameEnded) {
+        AlertDialog(
+            onDismissRequest = { restart() },
+            containerColor = UriiColors.SurfaceCard,
+            title = {
+                Text(
+                    if (won) "Chiến thắng!" else "Hết giờ rồi!",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = UriiColors.PrimaryDark,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Image(
+                        painter = painterResource(if (won) R.drawable.urii_mascot_wave else R.drawable.sticker_cat_brown),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(72.dp),
+                    )
+                    if (won) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(3) { i ->
+                                Icon(
+                                    Icons.Filled.Star,
+                                    null,
+                                    tint = if (i < stars) Color(0xFFE6A100) else UriiColors.OutlineVariant,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                            }
+                        }
+                        Text("Điểm: $score • $moves lượt", style = MaterialTheme.typography.titleMedium, color = UriiColors.OnSurface)
+                        UriiStatusBadge(
+                            if (earnedCoins > 0) "+$earnedCoins Xu Urii (1 xu = 1₫)" else "Đã đạt giới hạn 1.000 xu/ngày",
+                            UriiColors.Cream,
+                            UriiColors.PrimaryDark,
+                        )
+                    } else {
+                        Text("Thử lại để tìm đủ ${config.pairs} cặp thẻ nhé!", style = MaterialTheme.typography.bodyMedium, color = UriiColors.OnSurfaceVariant, textAlign = TextAlign.Center)
+                    }
+                }
+            },
+            confirmButton = {
+                UriiPrimaryButton(
+                    text = if (won && levelIdx < CARD_LEVELS.lastIndex) "Cấp tiếp theo" else "Chơi lại",
+                    onClick = {
+                        if (won && levelIdx < CARD_LEVELS.lastIndex) levelIdx++ else restart()
+                    },
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = onBack) { Text("Về chọn game", color = UriiColors.OnSurfaceVariant) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun FlipMemoryCard(
+    card: MemoryCard,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (card.isFaceUp || card.isMatched) 180f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "cardFlip",
+    )
+    val density = LocalDensity.current.density
+    val showBack = rotation > 90f
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = when {
+            card.isMatched -> UriiColors.Cream
+            showBack -> UriiColors.SurfaceCard
+            else -> UriiColors.HeroCream
+        },
+        shadowElevation = if (card.isMatched) 4.dp else 2.dp,
+        border = BorderStroke(
+            width = if (card.isMatched) 2.2.dp else 1.2.dp,
+            color = if (card.isMatched) Color(0xFFE6A100) else if (showBack) UriiColors.SoftTaglineBorder else UriiColors.Primary,
+        ),
+        modifier = modifier
+            .graphicsLayer {
+                rotationY = rotation
+                cameraDistance = 12f * density
+            }
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Box(modifier = Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
+            if (!showBack) {
+                // Card front (face-down): Official Urii Logo + subtle retro feel
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Image(
+                        painter = painterResource(R.drawable.urii_logo_brand),
+                        contentDescription = "Thẻ Urii",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                    )
+                }
+            } else {
+                // Card back (face-up): Stickers / Mascot / Perler Beads
+                Image(
+                    painter = painterResource(card.imageRes),
+                    contentDescription = "Sticker",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { rotationY = 180f },
+                )
+            }
+        }
+    }
+}

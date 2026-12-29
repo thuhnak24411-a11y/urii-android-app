@@ -60,6 +60,7 @@ sealed interface UriiRoute {
     @Serializable data object About : UriiRoute
     @Serializable data object SupportChat : UriiRoute
     @Serializable data object PixelStudio : UriiRoute
+    @Serializable data object Settings : UriiRoute
 }
 
 enum class BottomNavTab(

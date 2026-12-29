@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ContentCut
@@ -60,6 +59,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +87,10 @@ import coil3.compose.AsyncImage
 import com.urii.app.R
 import com.urii.app.core.common.ApiResult
 import com.urii.app.core.common.CurrencyFormatter
+import com.urii.app.core.datastore.SessionStore
+import com.urii.app.core.datastore.UriiRewardsStore
+import com.urii.app.core.designsystem.DailyCheckInDialog
+import com.urii.app.core.designsystem.UriiCheckerboardStrip
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiErrorView
 import com.urii.app.core.designsystem.UriiLoadingView
@@ -125,7 +131,9 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repo: UriiRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    val rewardsStore: UriiRewardsStore,
+    val sessionStore: SessionStore
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -259,12 +267,35 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val rewards by viewModel.rewardsStore.state.collectAsStateWithLifecycle()
+    val currentUser by viewModel.sessionStore.currentUser.collectAsStateWithLifecycle()
+    var showCheckInPopup by remember { mutableStateOf(false) }
 
     LaunchedEffect(isLoggedIn) {
         viewModel.refreshUserBadges()
     }
+    LaunchedEffect(currentUser?.id) {
+        viewModel.rewardsStore.refresh(currentUser?.id)
+        if (viewModel.rewardsStore.shouldAutoShowCheckIn(currentUser?.id)) {
+            showCheckInPopup = true
+            viewModel.rewardsStore.markCheckInPopupShownToday(currentUser?.id)
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshUserBadges()
+        viewModel.rewardsStore.refresh(currentUser?.id)
+    }
+
+    if (showCheckInPopup) {
+        DailyCheckInDialog(
+            rewards = rewards,
+            rewardForDay = viewModel.rewardsStore::rewardForDay,
+            onCheckIn = {
+                val got = viewModel.rewardsStore.checkIn(currentUser?.id)
+                if (got > 0) onShowMessage("Điểm danh thành công! +$got Xu Urii")
+            },
+            onDismiss = { showCheckInPopup = false },
+        )
     }
     LaunchedEffect(state.toast) {
         state.toast?.let {
@@ -365,14 +396,6 @@ internal fun HomeScreenContent(
                             tint = UriiColors.OnSurfaceVariant
                         )
                     }
-                } else {
-                    IconButton(onClick = { onOpenCategory(null) }) {
-                        Icon(
-                            imageVector = Icons.Filled.Tune,
-                            contentDescription = "Lọc sản phẩm",
-                            tint = UriiColors.OnSurfaceVariant
-                        )
-                    }
                 }
             },
             singleLine = true,
@@ -401,6 +424,8 @@ internal fun HomeScreenContent(
                     // 1. Hero Banner Carousel
                     item {
                         HeroBannerCarousel(
+                            products = state.products,
+                            sampleMaps = state.maps,
                             onOpenCreateMap = onOpenCreateMap,
                             onOpenMaps = onOpenMaps,
                             onOpenCustomOrder = onOpenCustomOrder
@@ -494,7 +519,7 @@ internal fun HomeScreenContent(
                                     items(filteredMaps.take(10), key = { it.mapId }) { map ->
                                         Surface(
                                             shape = RoundedCornerShape(18.dp),
-                                            color = Color(0xFFFFF1EE),
+                                            color = UriiColors.HeroCream,
                                             border = BorderStroke(1.dp, UriiColors.OutlineVariant.copy(alpha = 0.7f)),
                                             modifier = Modifier
                                                 .size(86.dp)
@@ -579,7 +604,7 @@ internal fun HomeScreenContent(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .aspectRatio(1f)
-                                                    .background(Color(0xFFFFF1EE))
+                                                    .background(UriiColors.HeroCream)
                                             )
                                             Text(
                                                 text = map.mapName,
@@ -674,7 +699,7 @@ private fun HomeHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Image(
-            painter = painterResource(R.drawable.urii_logo_full),
+            painter = painterResource(R.drawable.urii_logo_brand),
             contentDescription = "Urii",
             contentScale = ContentScale.Fit,
             modifier = Modifier
@@ -785,16 +810,21 @@ private data class HeroSlide(
     val subtitle: String,
     val cta: String,
     val useBeadsPhoto: Boolean,
+    val remoteImageUrl: String? = null,
     val gradientStart: Color,
     val gradientEnd: Color
 )
 
 @Composable
 private fun HeroBannerCarousel(
+    products: List<ProductDto>,
+    sampleMaps: List<SampleMapDto>,
     onOpenCreateMap: () -> Unit,
     onOpenMaps: () -> Unit,
     onOpenCustomOrder: () -> Unit
 ) {
+    val mapImg = remember(sampleMaps) { sampleMaps.firstOrNull { !it.mainImage.isNullOrBlank() }?.mainImage }
+    val productImg = remember(products) { products.firstOrNull { !it.image.isNullOrBlank() }?.image }
     val slides = listOf(
         HeroSlide(
             badge = "Sáng tạo cùng Urii",
@@ -802,8 +832,8 @@ private fun HeroBannerCarousel(
             subtitle = "Từ hạt nhựa nhỏ, tạo nên thế giới của riêng bạn.",
             cta = "Khám phá ngay",
             useBeadsPhoto = true,
-            gradientStart = Color(0xFFFFF4F0),
-            gradientEnd = Color(0xFFFCE2E6)
+            gradientStart = UriiColors.HeroCream,
+            gradientEnd = UriiColors.PrimaryContainer
         ),
         HeroSlide(
             badge = "Thư viện Map mẫu",
@@ -811,17 +841,19 @@ private fun HeroBannerCarousel(
             subtitle = "Phân theo độ khó Dễ, Trung bình, Khó — lưu ngay.",
             cta = "Xem thư viện",
             useBeadsPhoto = false,
-            gradientStart = Color(0xFFFFF6DE),
-            gradientEnd = Color(0xFFFCE7DF)
+            remoteImageUrl = mapImg,
+            gradientStart = UriiColors.Cream,
+            gradientEnd = UriiColors.SurfaceContainer
         ),
         HeroSlide(
-            badge = "Đặt làm riêng",
+            badge = "Sản phẩm & Đặt riêng",
             title = "Biến ý tưởng thành\nmón quà có một không hai",
             subtitle = "Gửi ảnh tham khảo để Urii thiết kế & báo giá.",
             cta = "Đặt riêng ngay",
             useBeadsPhoto = false,
-            gradientStart = Color(0xFFF1EBFE),
-            gradientEnd = Color(0xFFFDE8EC)
+            remoteImageUrl = productImg,
+            gradientStart = UriiColors.SoftBlushTint,
+            gradientEnd = UriiColors.Cream
         )
     )
     val pagerState = rememberPagerState(pageCount = { slides.size })
@@ -869,22 +901,68 @@ private fun HeroBannerCarousel(
                                 .matchParentSize()
                                 .background(
                                     Brush.horizontalGradient(
-                                        0.0f to Color(0xF5FFF4F0),
-                                        0.56f to Color(0xDCFAE8E6),
+                                        0.0f to Color(0xF5FFFAF0),
+                                        0.56f to Color(0xDCFFF0C2),
                                         0.78f to Color.Transparent,
                                         1.0f to Color.Transparent
                                     )
                                 )
                         )
+                    } else if (page == 2) {
+                        Image(
+                            painter = painterResource(R.drawable.home_hero_slide3),
+                            contentDescription = slide.title,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.CenterEnd,
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        0.0f to Color(0xF5FFFAF0),
+                                        0.56f to Color(0xD8FBEAE6),
+                                        0.80f to Color.Transparent,
+                                        1.0f to Color.Transparent
+                                    )
+                                )
+                        )
+                    } else if (!slide.remoteImageUrl.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = UriiColors.SurfaceCard,
+                            shadowElevation = 3.dp,
+                            border = BorderStroke(1.5.dp, UriiColors.SurfaceCard),
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 14.dp, bottom = 10.dp)
+                                .size(96.dp)
+                        ) {
+                            AsyncImage(
+                                model = ImageUrlResolver.resolve(slide.remoteImageUrl),
+                                contentDescription = slide.title,
+                                contentScale = ContentScale.Crop,
+                                placeholder = painterResource(
+                                    if (page == 1) R.drawable.sticker_cat_brown else R.drawable.urii_logo_mark
+                                ),
+                                error = painterResource(
+                                    if (page == 1) R.drawable.sticker_cat_brown else R.drawable.urii_logo_mark
+                                ),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     } else {
                         Image(
-                            painter = painterResource(R.drawable.urii_logo_mark),
+                            painter = painterResource(
+                                if (page == 1) R.drawable.sticker_cat_brown else R.drawable.urii_logo_mark
+                            ),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
-                                .padding(end = 16.dp)
-                                .size(112.dp)
+                                .padding(end = 18.dp, bottom = 8.dp)
+                                .size(if (page == 1) 88.dp else 108.dp)
                         )
                     }
 
@@ -892,7 +970,7 @@ private fun HeroBannerCarousel(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth(0.67f)
-                            .padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 16.dp)
+                            .padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 22.dp)
                     ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -915,7 +993,7 @@ private fun HeroBannerCarousel(
                                 fontSize = 17.sp,
                                 lineHeight = 22.sp
                             ),
-                            color = Color(0xFF410000),
+                            color = UriiColors.PrimaryDark,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -926,7 +1004,7 @@ private fun HeroBannerCarousel(
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp
                             ),
-                            color = Color(0xFF5A3B3B),
+                            color = UriiColors.OnSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -963,6 +1041,13 @@ private fun HeroBannerCarousel(
                             }
                         }
                     }
+                    UriiCheckerboardStrip(
+                        rows = 1,
+                        squareSize = 8.dp,
+                        primaryColor = UriiColors.Primary,
+                        secondaryColor = UriiColors.Surface,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
                 }
             }
         }
@@ -1009,7 +1094,7 @@ private fun HomeQuickActionsRow(
         HomeQuickActionCard(
             label = "Thư viện\nMap mẫu",
             icon = Icons.Outlined.Image,
-            bgColor = Color(0xFFFCE8EA),
+            bgColor = UriiColors.SoftProductsTile,
             iconTint = UriiColors.Primary,
             onClick = onOpenMaps,
             modifier = Modifier.weight(1f)
@@ -1017,24 +1102,24 @@ private fun HomeQuickActionsRow(
         HomeQuickActionCard(
             label = "Tạo Map\ntừ ảnh",
             icon = Icons.Filled.AutoFixHigh,
-            bgColor = Color(0xFFFDF3D7),
-            iconTint = Color(0xFF7A4B00),
+            bgColor = UriiColors.SoftMapsTile,
+            iconTint = UriiColors.Warning,
             onClick = onOpenCreateMap,
             modifier = Modifier.weight(1f)
         )
         HomeQuickActionCard(
             label = "Custom\nOrder",
             icon = Icons.Outlined.Inventory2,
-            bgColor = Color(0xFFEFEAFD),
-            iconTint = Color(0xFF4A3B7A),
+            bgColor = UriiColors.SoftOrderTile,
+            iconTint = UriiColors.PrimaryDark,
             onClick = onOpenCustomOrder,
             modifier = Modifier.weight(1f)
         )
         HomeQuickActionCard(
-            label = "Pixel\nStudio",
+            label = "Urii\nGame",
             icon = Icons.Outlined.SportsEsports,
-            bgColor = Color(0xFFE5F1FD),
-            iconTint = Color(0xFF1E5082),
+            bgColor = UriiColors.Cream,
+            iconTint = UriiColors.OnSurface,
             onClick = onOpenPixelStudio,
             modifier = Modifier.weight(1f)
         )
@@ -1150,7 +1235,7 @@ private fun HomeProductCard(
                     .padding(start = 6.dp, end = 6.dp, top = 6.dp)
                     .aspectRatio(1.05f)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFFFF1EE))
+                    .background(UriiColors.HeroCream)
             ) {
                 AsyncImage(
                     model = ImageUrlResolver.resolve(product.image),

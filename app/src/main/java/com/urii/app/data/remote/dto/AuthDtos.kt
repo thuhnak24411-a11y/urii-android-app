@@ -11,6 +11,8 @@ data class AuthUserDto(
     val email: String = "",
     val role: String = "user",
     val avatar: String? = null,
+    val cover: String? = null,
+    val bio: String? = null,
     val phone: String? = null,
     val birth: String? = null,
     val address: String? = null,

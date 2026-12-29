@@ -3,6 +3,8 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   joinDate: String,
   avatar: String,
+  cover: String,
+  bio: { type: String, trim: true, maxlength: 300 },
   orders: Number,
   maps: Number,
   phone: String,
