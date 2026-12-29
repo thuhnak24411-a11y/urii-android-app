@@ -27,6 +27,41 @@ const userSchema = new mongoose.Schema({
     provider: { type: String, enum: ['google', 'facebook'], required: true },
     providerUserId: { type: String, required: true }
   }],
+  coins: { type: Number, default: 0, min: 0 },
+  checkInStreak: { type: Number, default: 0, min: 0 },
+  lastCheckInDate: { type: String, default: '' },
+  dailyGameCoinsDate: { type: String, default: '' },
+  dailyGameCoinsEarned: { type: Number, default: 0, min: 0 },
+  coinHistory: {
+    type: [{
+      type: { type: String, enum: ['check_in', 'game', 'order_spend', 'bonus'], default: 'bonus' },
+      amount: { type: Number, required: true },
+      note: { type: String, default: '' },
+      createdAt: { type: Date, default: Date.now }
+    }],
+    default: []
+  },
+  savedAddresses: {
+    type: [{
+      id: { type: String, required: true },
+      receiverName: { type: String, required: true, trim: true },
+      phone: { type: String, required: true, trim: true },
+      detail: { type: String, default: '', trim: true },
+      ward: { type: String, default: '', trim: true },
+      province: { type: String, default: '', trim: true },
+      fullAddress: { type: String, required: true, trim: true },
+      isDefault: { type: Boolean, default: false }
+    }],
+    default: []
+  },
+  settings: {
+    themeMode: { type: String, enum: ['system', 'light', 'dark'], default: 'system' },
+    language: { type: String, enum: ['vi', 'en'], default: 'vi' },
+    notifOrders: { type: Boolean, default: true },
+    notifPromo: { type: Boolean, default: true },
+    notifCommunity: { type: Boolean, default: true },
+    gameSoundEnabled: { type: Boolean, default: true }
+  },
   password: {
     type: String,
     required() {

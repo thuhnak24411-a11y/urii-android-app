@@ -383,6 +383,26 @@ class UriiRepository @Inject constructor(
         api.clearChatMessages(sessionId); Unit
     }
 
+    // ---- Rewards, Addresses, Review Likes & Blog Likers ----
+    suspend fun getMyRewards(): ApiResult<RewardsResponse> = call { api.getMyRewards() }
+    suspend fun dailyCheckIn(): ApiResult<RewardsResponse> = call { api.dailyCheckIn() }
+    suspend fun awardGameReward(amount: Int, game: String): ApiResult<RewardsResponse> = call {
+        api.awardGameReward(GameRewardRequest(amount, game))
+    }
+    suspend fun getMyAddresses(): ApiResult<SavedAddressesResponse> = call { api.getMyAddresses() }
+    suspend fun upsertMyAddress(addr: ServerSavedAddressDto): ApiResult<SavedAddressesResponse> = call {
+        api.upsertMyAddress(addr)
+    }
+    suspend fun deleteMyAddress(addressId: String): ApiResult<SavedAddressesResponse> = call {
+        api.deleteMyAddress(addressId)
+    }
+    suspend fun toggleReviewLike(reviewId: String): ApiResult<ReviewLikeResponse> = call {
+        api.toggleReviewLike(reviewId)
+    }
+    suspend fun getBlogLikers(blogId: Int): ApiResult<BlogLikersResponse> = call {
+        api.getBlogLikers(blogId)
+    }
+
     // ---- Provinces ----
     suspend fun getProvinces(): ApiResult<List<ProvinceDto>> = call { provinceApi.getProvinces() }
     suspend fun getProvinceDetail(code: Int): ApiResult<ProvinceDto> = call { provinceApi.getProvinceDetail(code) }

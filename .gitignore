@@ -41,3 +41,6 @@ backend/.env
 backend/.seed-user-credentials.json
 backend/.seed-user-credentials.json.tmp
 backend/private/chat-attachments/
+
+# Local Gradle config backups
+backups/

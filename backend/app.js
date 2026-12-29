@@ -25,6 +25,8 @@ const reviewRoutes = require('./routes/reviewRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
+const rewardsRoutes = require('./routes/rewardsRoutes');
+const { serveUploadedImageFallback } = require('./utils/imageUpload');
 
 const app = express();
 const allowedOrigins = new Set(
@@ -65,6 +67,8 @@ app.use(cors({
 app.set('allowedOrigins', allowedOrigins);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
+app.get('/images/uploads/:fileName', serveUploadedImageFallback);
+app.get('/api/images/uploads/:fileName', serveUploadedImageFallback);
 app.use('/images', express.static(path.join(__dirname, 'public/images'), {
   maxAge: process.env.NODE_ENV === 'production' ? '1d' : 0
 }));
@@ -140,6 +144,7 @@ app.use('/api/chatbot', chatRoutes);
 
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/notification', notificationRoutes);
+app.use('/api/rewards', rewardsRoutes);
 
 // ===================== FACEBOOK REQUIRED PAGES =====================
 app.get('/privacy-policy', (req, res) => {

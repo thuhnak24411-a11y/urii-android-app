@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -367,8 +366,23 @@ class ProductDetailViewModel @Inject constructor(
     val state: StateFlow<ProductDetailUiState> = _state.asStateFlow()
 
     fun toggleReviewLike(reviewId: String) {
-        val next = settingsStore.toggleLikedReview(reviewId)
-        _state.update { it.copy(likedReviewIds = next) }
+        val localNext = settingsStore.toggleLikedReview(reviewId)
+        _state.update { it.copy(likedReviewIds = localNext) }
+        if (!authRepository.isLoggedIn()) return
+        viewModelScope.launch {
+            when (val res = repo.toggleReviewLike(reviewId)) {
+                is ApiResult.Success -> {
+                    _state.update { st ->
+                        val updatedReviews = st.reviews.map { r ->
+                            if (r.id == reviewId) r.copy(likesCount = res.data.likesCount, isLiked = res.data.isLiked) else r
+                        }
+                        val nextIds = if (res.data.isLiked) st.likedReviewIds + reviewId else st.likedReviewIds - reviewId
+                        st.copy(reviews = updatedReviews, likedReviewIds = nextIds)
+                    }
+                }
+                is ApiResult.Error -> Unit // keep local toggle gracefully
+            }
+        }
     }
 
     fun load(productId: String) {
@@ -691,7 +705,10 @@ fun ProductDetailScreen(
                                                         modifier = Modifier.size(14.dp)
                                                     )
                                                     Text(
-                                                        if (likedThis) "Đã thích" else "Hữu ích",
+                                                        buildString {
+                                                            append(if (likedThis) "Đã thích" else "Hữu ích")
+                                                            if (rev.likesCount > 0) append(" (${rev.likesCount})")
+                                                        },
                                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                         color = UriiColors.Primary
                                                     )

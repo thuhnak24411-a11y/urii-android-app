@@ -158,6 +158,7 @@ data class BlogUiState(
     val detail: BlogDto? = null,
     val comments: List<CommentDto> = emptyList(),
     val recentlyPostedCommentId: Int? = null,
+    val likers: List<com.urii.app.data.BlogLikerDto> = emptyList(),
     val toast: String? = null
 )
 
@@ -238,6 +239,15 @@ class BlogViewModel @Inject constructor(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    fun loadLikers(blogId: Int) {
+        viewModelScope.launch {
+            val res = repo.getBlogLikers(blogId)
+            if (res is ApiResult.Success) {
+                _state.update { it.copy(likers = res.data.likers) }
             }
         }
     }
@@ -725,9 +735,11 @@ fun BlogDetailScreen(
                     }
                 }
                 if (showLikesPopup) {
+                    LaunchedEffect(blog.id) { viewModel.loadLikers(blog.id) }
                     BlogInteractionsDialog(
                         blog = blog,
                         comments = state.comments,
+                        likers = state.likers,
                         isLikedByMe = isLiked,
                         onDismiss = { showLikesPopup = false }
                     )
@@ -1189,6 +1201,7 @@ private fun BlogMemberProfileDialog(
 private fun BlogInteractionsDialog(
     blog: BlogDto,
     comments: List<CommentDto>,
+    likers: List<com.urii.app.data.BlogLikerDto>,
     isLikedByMe: Boolean,
     onDismiss: () -> Unit
 ) {
@@ -1211,7 +1224,10 @@ private fun BlogInteractionsDialog(
             Text("Tổng hợp lượt tương tác", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Surface(shape = RoundedCornerShape(14.dp), color = UriiColors.HeroCream, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1228,7 +1244,21 @@ private fun BlogInteractionsDialog(
                         }
                     }
                 }
-                if (isLikedByMe) {
+                if (likers.isNotEmpty()) {
+                    Text("Người đã thích bài viết (${likers.size}):", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        likers.take(15).forEach { liker ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                UserAvatar(avatarUrl = liker.avatar, size = 28.dp)
+                                Text(liker.name, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = UriiColors.OnSurface)
+                            }
+                        }
+                    }
+                } else if (isLikedByMe) {
                     Text("❤️ Bạn đã thích bài viết này.", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = UriiColors.Primary)
                 }
                 if (emojiSummary.isNotEmpty()) {
@@ -1245,11 +1275,6 @@ private fun BlogInteractionsDialog(
                     Text("Thành viên tham gia bình luận (${uniqueCommenters.size}):", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
                     Text(uniqueCommenters.joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
                 }
-                Text(
-                    "Lưu ý: Máy chủ hiện lưu tổng số lượt thích bài viết theo dạng đếm ẩn danh (không trả về danh sách từng người thích bài viết).",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = UriiColors.OnSurfaceVariant
-                )
             }
         },
         confirmButton = {

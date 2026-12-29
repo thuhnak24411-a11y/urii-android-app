@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -73,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.urii.app.R
 import com.urii.app.core.datastore.SessionStore
 import com.urii.app.core.datastore.UriiRewardsStore
@@ -135,9 +135,31 @@ private data class MemoryCard(
 class UriiGameHubViewModel @Inject constructor(
     val rewardsStore: UriiRewardsStore,
     val sessionStore: SessionStore,
+    private val repo: com.urii.app.data.UriiRepository,
 ) : ViewModel() {
     fun refreshRewards() = rewardsStore.refresh(sessionStore.currentUser.value?.id)
-    fun awardGameCoins(amount: Int): Int = rewardsStore.awardGameCoins(sessionStore.currentUser.value?.id, amount)
+    fun awardGameCoins(amount: Int, gameName: String = "Urii Game"): Int {
+        val uid = sessionStore.currentUser.value?.id
+        val localAward = rewardsStore.awardGameCoins(uid, amount)
+        if (!uid.isNullOrBlank() && amount > 0) {
+            viewModelScope.launch {
+                val res = repo.awardGameReward(amount, gameName)
+                if (res is com.urii.app.core.common.ApiResult.Success) {
+                    val r = res.data
+                    rewardsStore.applyServerSnapshot(
+                        userId = uid,
+                        coins = r.coins,
+                        streak = r.streak,
+                        checkedInToday = r.checkedInToday,
+                        nextCheckInReward = r.nextCheckInReward,
+                        dailyGameCoinsEarned = r.dailyGameCoinsEarned,
+                        dailyGameCoinsCap = r.dailyGameCoinsCap,
+                    )
+                }
+            }
+        }
+        return localAward
+    }
 }
 
 @Composable
@@ -452,7 +474,7 @@ private fun MemoryCardGameScreen(
             lockBoard = true
             playTone(ToneGenerator.TONE_PROP_NACK, 100)
             scope.launch {
-                delay(620L)
+                delay(620.milliseconds)
                 deck = deck.toMutableList().also {
                     it[prev] = it[prev].copy(isFaceUp = false)
                     it[idx] = it[idx].copy(isFaceUp = false)

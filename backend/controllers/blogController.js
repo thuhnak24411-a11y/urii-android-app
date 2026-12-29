@@ -1,4 +1,5 @@
 const Blog = require('../models/Blog');
+const LikedBlog = require('../models/LikedBlog');
 const User = require('../models/User');
 const blogData = require('../data/blogs.json');
 const mongoose = require('mongoose');
@@ -243,5 +244,36 @@ exports.deleteBlog = async (req, res) => {
   } catch (error) {
     console.error('Lỗi xóa bài viết:', error);
     res.status(500).json({ message: 'Không thể xóa bài viết.' });
+  }
+};
+
+exports.getBlogLikers = async (req, res) => {
+  try {
+    const numericId = Number(req.params.id);
+    if (!Number.isFinite(numericId)) {
+      res.status(400).json({ message: 'Mã bài viết không hợp lệ.' });
+      return;
+    }
+    const likes = await LikedBlog.find({ blogId: numericId, liked: { $ne: false } })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+    const userIds = likes.map((l) => l.userId).filter((id) => mongoose.isValidObjectId(id));
+    const users = userIds.length > 0
+      ? await User.find({ _id: { $in: userIds } }).select('name avatar').lean()
+      : [];
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const likers = likes.map((l) => {
+      const u = byId.get(String(l.userId));
+      return {
+        userId: String(l.userId),
+        name: u?.name || 'Thành viên Urii',
+        avatar: (!u?.avatar || u.avatar.includes('googleusercontent.com')) ? '/images/avatar-non.jpg' : u.avatar
+      };
+    });
+    res.json({ blogId: numericId, total: likers.length, likers });
+  } catch (error) {
+    console.error('Lỗi tải danh sách người thích bài viết:', error);
+    res.status(500).json({ message: 'Không thể tải danh sách người thích.' });
   }
 };

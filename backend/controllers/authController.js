@@ -97,6 +97,16 @@ function formatAuthUser(user) {
     joinDate: user.joinDate || '',
     orders: user.orders ?? 0,
     maps: user.maps ?? 0,
+    coins: Math.max(0, Number(user.coins || 0)),
+    savedAddresses: Array.isArray(user.savedAddresses) ? user.savedAddresses : [],
+    settings: {
+      themeMode: user.settings?.themeMode || 'system',
+      language: user.settings?.language || 'vi',
+      notifOrders: user.settings?.notifOrders ?? true,
+      notifPromo: user.settings?.notifPromo ?? true,
+      notifCommunity: user.settings?.notifCommunity ?? true,
+      gameSoundEnabled: user.settings?.gameSoundEnabled ?? true
+    },
     authProviders: user.authProviders || []
   };
 }
@@ -539,7 +549,7 @@ exports.updateMe = async (req, res) => {
     return;
   }
 
-  const allowedFields = ['name', 'phone', 'birth', 'address', 'interests', 'gender', 'avatar', 'cover', 'bio', 'password'];
+  const allowedFields = ['name', 'phone', 'birth', 'address', 'interests', 'gender', 'avatar', 'cover', 'bio', 'settings', 'password'];
   const updates = {};
   for (const field of allowedFields) {
     if (Object.hasOwn(req.body, field) && req.body[field] !== null && req.body[field] !== undefined) {
@@ -613,6 +623,22 @@ exports.updateMe = async (req, res) => {
     updates.gender = normalizedGender;
   }
 
+  if (updates.settings !== undefined) {
+    if (typeof updates.settings !== 'object' || Array.isArray(updates.settings)) {
+      res.status(400).json({ message: 'Cài đặt ứng dụng không hợp lệ.' });
+      return;
+    }
+    const raw = updates.settings;
+    const cleanSettings = {};
+    if (['system', 'light', 'dark'].includes(raw.themeMode)) cleanSettings['settings.themeMode'] = raw.themeMode;
+    if (['vi', 'en'].includes(raw.language)) cleanSettings['settings.language'] = raw.language;
+    for (const flag of ['notifOrders', 'notifPromo', 'notifCommunity', 'gameSoundEnabled']) {
+      if (typeof raw[flag] === 'boolean') cleanSettings[`settings.${flag}`] = raw[flag];
+    }
+    delete updates.settings;
+    Object.assign(updates, cleanSettings);
+  }
+
 
   if (updates.password !== undefined) {
     if (typeof updates.password !== 'string'
@@ -668,6 +694,101 @@ exports.updateMe = async (req, res) => {
     }
     console.error('Lỗi cập nhật hồ sơ cá nhân:', error);
     res.status(500).json({ message: 'Không thể cập nhật hồ sơ cá nhân.' });
+  }
+};
+
+exports.getMyAddresses = async (req, res) => {
+  const userId = req.auth?.id;
+  if (!mongoose.isValidObjectId(userId)) {
+    res.status(401).json({ message: 'Phiên đăng nhập không hợp lệ.' });
+    return;
+  }
+  try {
+    const user = await User.findById(userId).select('savedAddresses address name phone').lean();
+    if (!user) {
+      res.status(404).json({ message: 'Không tìm thấy người dùng.' });
+      return;
+    }
+    res.json({ addresses: Array.isArray(user.savedAddresses) ? user.savedAddresses : [] });
+  } catch (error) {
+    console.error('Lỗi tải sổ địa chỉ:', error);
+    res.status(500).json({ message: 'Không thể tải sổ địa chỉ.' });
+  }
+};
+
+exports.upsertMyAddress = async (req, res) => {
+  const userId = req.auth?.id;
+  if (!mongoose.isValidObjectId(userId)) {
+    res.status(401).json({ message: 'Phiên đăng nhập không hợp lệ.' });
+    return;
+  }
+  const body = req.body || {};
+  const id = String(body.id || crypto.randomUUID()).trim();
+  const receiverName = String(body.receiverName || '').trim();
+  const phone = String(body.phone || '').trim();
+  const detail = String(body.detail || '').trim();
+  const ward = String(body.ward || '').trim();
+  const province = String(body.province || '').trim();
+  const fullAddress = String(body.fullAddress || [detail, ward, province].filter(Boolean).join(', ')).trim();
+  const isDefault = Boolean(body.isDefault);
+
+  if (!receiverName || !phone || !fullAddress) {
+    res.status(400).json({ message: 'Vui lòng nhập đầy đủ người nhận, số điện thoại và địa chỉ.' });
+    return;
+  }
+  try {
+    const user = await User.findById(userId).select('savedAddresses address');
+    if (!user) {
+      res.status(404).json({ message: 'Không tìm thấy người dùng.' });
+      return;
+    }
+    const list = Array.isArray(user.savedAddresses) ? [...user.savedAddresses] : [];
+    const makeDefault = isDefault || list.length === 0;
+    const normalized = list.map((a) => ({
+      ...(a.toObject ? a.toObject() : a),
+      isDefault: makeDefault ? false : Boolean(a.isDefault)
+    }));
+    const entry = { id, receiverName, phone, detail, ward, province, fullAddress, isDefault: makeDefault };
+    const idx = normalized.findIndex((a) => a.id === id);
+    if (idx >= 0) normalized[idx] = entry;
+    else normalized.unshift(entry);
+    user.savedAddresses = normalized;
+    const def = normalized.find((a) => a.isDefault) || normalized[0];
+    if (def) user.address = def.fullAddress;
+    await user.save();
+    res.json({ addresses: user.savedAddresses, defaultAddress: user.address });
+  } catch (error) {
+    console.error('Lỗi lưu địa chỉ:', error);
+    res.status(500).json({ message: 'Không thể lưu địa chỉ.' });
+  }
+};
+
+exports.deleteMyAddress = async (req, res) => {
+  const userId = req.auth?.id;
+  if (!mongoose.isValidObjectId(userId)) {
+    res.status(401).json({ message: 'Phiên đăng nhập không hợp lệ.' });
+    return;
+  }
+  const addressId = String(req.params.addressId || '').trim();
+  try {
+    const user = await User.findById(userId).select('savedAddresses address');
+    if (!user) {
+      res.status(404).json({ message: 'Không tìm thấy người dùng.' });
+      return;
+    }
+    const filtered = (Array.isArray(user.savedAddresses) ? user.savedAddresses : [])
+      .filter((a) => a.id !== addressId)
+      .map((a) => (a.toObject ? a.toObject() : a));
+    if (filtered.length > 0 && !filtered.some((a) => a.isDefault)) {
+      filtered[0].isDefault = true;
+    }
+    user.savedAddresses = filtered;
+    user.address = filtered.find((a) => a.isDefault)?.fullAddress || '';
+    await user.save();
+    res.json({ addresses: user.savedAddresses, defaultAddress: user.address });
+  } catch (error) {
+    console.error('Lỗi xóa địa chỉ:', error);
+    res.status(500).json({ message: 'Không thể xóa địa chỉ.' });
   }
 };
 

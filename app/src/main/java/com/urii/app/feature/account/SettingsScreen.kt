@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.urii.app.core.datastore.UriiSettingsStore
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiConfirmWarningDialog
@@ -60,6 +62,24 @@ class SettingsViewModel @Inject constructor(
     val settingsStore: UriiSettingsStore,
     private val repo: UriiRepository
 ) : ViewModel() {
+    fun syncSettingsToBackend() {
+        val s = settingsStore.settings.value
+        viewModelScope.launch {
+            repo.updateProfile(
+                com.urii.app.data.UpdateProfileRequest(
+                    settings = com.urii.app.data.UserSettingsDto(
+                        themeMode = s.themeMode,
+                        language = s.language,
+                        notifOrders = s.notifOrders,
+                        notifPromo = s.notifPromo,
+                        notifCommunity = s.notifCommunity,
+                        gameSoundEnabled = s.gameSoundEnabled
+                    )
+                )
+            )
+        }
+    }
+
     fun clearCache(): String {
         repo.clearMemoryCaches()
         val freedBytes = settingsStore.clearAppCache()
@@ -168,6 +188,7 @@ fun SettingsScreen(
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {
                                     viewModel.settingsStore.setThemeMode(id)
+                                    viewModel.syncSettingsToBackend()
                                     onShowMessage("Đã đổi giao diện: $label")
                                 }
                         ) {
@@ -206,6 +227,7 @@ fun SettingsScreen(
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {
                                     viewModel.settingsStore.setLanguage(id)
+                                    viewModel.syncSettingsToBackend()
                                     onShowMessage(
                                         if (id == "vi") "Đã chọn Tiếng Việt"
                                         else "Language saved (English strings arriving in next update)"
@@ -232,19 +254,19 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     label = "Cập nhật đơn hàng & vận chuyển",
                     checked = settings.notifOrders,
-                    onCheckedChange = { viewModel.settingsStore.setNotifOrders(it) }
+                    onCheckedChange = { viewModel.settingsStore.setNotifOrders(it); viewModel.syncSettingsToBackend() }
                 )
                 HorizontalDivider(color = UriiColors.OutlineVariant.copy(alpha = 0.6f))
                 SettingsToggleRow(
                     label = "Khuyến mãi & Voucher mới",
                     checked = settings.notifPromo,
-                    onCheckedChange = { viewModel.settingsStore.setNotifPromo(it) }
+                    onCheckedChange = { viewModel.settingsStore.setNotifPromo(it); viewModel.syncSettingsToBackend() }
                 )
                 HorizontalDivider(color = UriiColors.OutlineVariant.copy(alpha = 0.6f))
                 SettingsToggleRow(
                     label = "Tương tác cộng đồng Blog",
                     checked = settings.notifCommunity,
-                    onCheckedChange = { viewModel.settingsStore.setNotifCommunity(it) }
+                    onCheckedChange = { viewModel.settingsStore.setNotifCommunity(it); viewModel.syncSettingsToBackend() }
                 )
             }
 
@@ -253,7 +275,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     label = "Âm thanh trò chơi Urii Game",
                     checked = settings.gameSoundEnabled,
-                    onCheckedChange = { viewModel.settingsStore.setGameSoundEnabled(it) }
+                    onCheckedChange = { viewModel.settingsStore.setGameSoundEnabled(it); viewModel.syncSettingsToBackend() }
                 )
                 HorizontalDivider(color = UriiColors.OutlineVariant.copy(alpha = 0.6f))
                 Row(

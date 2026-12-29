@@ -29,7 +29,7 @@ function reviewFilter(value) {
   return { $or: filters };
 }
 
-function enrichReview(review, usersById) {
+function enrichReview(review, usersById, viewerId = null) {
   const user = usersById.get(String(review.userId));
   const replies = (review.replies || []).map((reply) => {
     const replyUser = reply.userId ? usersById.get(String(reply.userId)) : null;
@@ -39,10 +39,13 @@ function enrichReview(review, usersById) {
       avatar: reply.avatar || (reply.role === 'admin' ? 'images/Urii-Logo.png' : (replyUser?.avatar || 'images/avatar-non.jpg'))
     };
   });
+  const likedBy = Array.isArray(review.likedBy) ? review.likedBy.map(String) : [];
   return {
     ...review,
     userName: user?.name || 'Khách hàng',
     userAvatar: user?.avatar || '/images/avatar-non.jpg',
+    likesCount: likedBy.length,
+    isLiked: viewerId ? likedBy.includes(String(viewerId)) : false,
     replies
   };
 }
@@ -96,7 +99,7 @@ exports.getAllReviews = async (req, res) => {
       : [];
     const usersById = new Map(users.map((user) => [String(user._id), user]));
 
-    res.json(reviews.map((review) => enrichReview(review, usersById)));
+    res.json(reviews.map((review) => enrichReview(review, usersById, req.auth?.id || null)));
   } catch (error) {
     console.error('Lỗi tải danh sách đánh giá:', error);
     res.status(500).json({ message: 'Không thể tải danh sách đánh giá.' });
@@ -153,7 +156,7 @@ exports.getProductReviews = async (req, res) => {
       total,
       averageRating: total ? Number((ratingTotal / total).toFixed(2)) : (product?.rating || 0),
       distribution,
-      reviews: reviews.map((review) => enrichReview(review, usersById))
+      reviews: reviews.map((review) => enrichReview(review, usersById, req.auth?.id || null))
     });
   } catch (error) {
     console.error('Lỗi tải đánh giá sản phẩm:', error);
@@ -399,5 +402,37 @@ exports.createReviewReply = async (req, res) => {
   } catch (error) {
     console.error('Lỗi phản hồi đánh giá:', error);
     res.status(500).json({ message: 'Không thể phản hồi đánh giá.' });
+  }
+};
+
+exports.toggleReviewLike = async (req, res) => {
+  const userId = req.auth?.id;
+  if (!mongoose.isValidObjectId(userId)) {
+    res.status(401).json({ message: 'Vui lòng đăng nhập để thích đánh giá.' });
+    return;
+  }
+  try {
+    const review = await Review.findOne(reviewFilter(req.params.id));
+    if (!review) {
+      res.status(404).json({ message: 'Không tìm thấy đánh giá.' });
+      return;
+    }
+    const uidStr = String(userId);
+    const list = Array.isArray(review.likedBy) ? review.likedBy.map(String) : [];
+    const exists = list.includes(uidStr);
+    if (exists) {
+      review.likedBy = list.filter((id) => id !== uidStr);
+    } else {
+      review.likedBy = [...list, userId];
+    }
+    await review.save();
+    res.json({
+      id: review.id,
+      likesCount: review.likedBy.length,
+      isLiked: !exists
+    });
+  } catch (error) {
+    console.error('Lỗi thích đánh giá:', error);
+    res.status(500).json({ message: 'Không thể cập nhật lượt thích đánh giá.' });
   }
 };

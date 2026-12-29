@@ -51,6 +51,10 @@ const reviewSchema = new mongoose.Schema({
   replies: {
     type: [reviewReplySchema],
     default: []
+  },
+  likedBy: {
+    type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    default: []
   }
 }, { timestamps: true });
 

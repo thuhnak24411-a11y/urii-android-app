@@ -255,6 +255,33 @@ interface UriiApi {
 
     @DELETE("api/chat/sessions/{id}/messages")
     suspend fun clearChatMessages(@Path("id") sessionId: String): JsonElement
+
+    // Rewards & Xu Urii
+    @GET("api/rewards/me")
+    suspend fun getMyRewards(): RewardsResponse
+
+    @POST("api/rewards/check-in")
+    suspend fun dailyCheckIn(): RewardsResponse
+
+    @POST("api/rewards/game-reward")
+    suspend fun awardGameReward(@Body request: GameRewardRequest): RewardsResponse
+
+    // Multi-Address Book
+    @GET("api/auth/me/addresses")
+    suspend fun getMyAddresses(): SavedAddressesResponse
+
+    @POST("api/auth/me/addresses")
+    suspend fun upsertMyAddress(@Body request: ServerSavedAddressDto): SavedAddressesResponse
+
+    @DELETE("api/auth/me/addresses/{addressId}")
+    suspend fun deleteMyAddress(@Path("addressId") addressId: String): SavedAddressesResponse
+
+    // Review Likes & Blog Likers
+    @POST("api/reviews/{id}/like")
+    suspend fun toggleReviewLike(@Path("id") reviewId: String): ReviewLikeResponse
+
+    @GET("api/blogs/{id}/likers")
+    suspend fun getBlogLikers(@Path("id") blogId: Int): BlogLikersResponse
 }
 
 interface ProvinceApi {

@@ -126,4 +126,33 @@ class UriiRewardsStore @Inject constructor(
 
     fun rewardForDay(dayIndexZeroBased: Int): Int =
         streakRewards[dayIndexZeroBased.coerceIn(0, streakRewards.lastIndex)]
+
+    /** Syncs authoritative rewards snapshot returned by Backend MongoDB into local cache & UI. */
+    fun applyServerSnapshot(
+        userId: String?,
+        coins: Int,
+        streak: Int,
+        checkedInToday: Boolean,
+        nextCheckInReward: Int,
+        dailyGameCoinsEarned: Int,
+        dailyGameCoinsCap: Int
+    ) {
+        val uid = userId?.takeIf { it.isNotBlank() } ?: "guest"
+        prefs(uid).edit {
+            putInt("coins", coins.coerceAtLeast(0))
+            putInt("streak", streak.coerceAtLeast(0))
+            if (checkedInToday) putString("last_check_in", todayStr())
+            putString("game_date", todayStr())
+            putInt("game_earned", dailyGameCoinsEarned.coerceAtLeast(0))
+        }
+        _state.value = RewardsSnapshot(
+            userId = uid,
+            coins = coins.coerceAtLeast(0),
+            streak = streak.coerceAtLeast(0),
+            checkedInToday = checkedInToday,
+            nextCheckInReward = nextCheckInReward,
+            dailyGameCoinsEarned = dailyGameCoinsEarned.coerceAtLeast(0),
+            dailyGameCoinsCap = dailyGameCoinsCap
+        )
+    }
 }

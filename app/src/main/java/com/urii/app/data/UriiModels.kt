@@ -357,7 +357,9 @@ data class ReviewDto(
     val images: List<String> = emptyList(),
     val videos: List<String> = emptyList(),
     val media: List<EvidenceMediaDto> = emptyList(),
-    val replies: List<ReviewReplyDto> = emptyList()
+    val replies: List<ReviewReplyDto> = emptyList(),
+    val likesCount: Int = 0,
+    val isLiked: Boolean = false
 ) {
     val resolvedAvatar: String? get() = userAvatar?.takeIf { it.isNotBlank() } ?: avatar?.takeIf { it.isNotBlank() }
     val allImages: List<String>
@@ -579,7 +581,75 @@ data class UpdateProfileRequest(
     val gender: String? = null,
     val avatar: String? = null,
     val cover: String? = null,
-    val bio: String? = null
+    val bio: String? = null,
+    val settings: UserSettingsDto? = null
+)
+
+@Serializable
+data class UserSettingsDto(
+    val themeMode: String = "system",
+    val language: String = "vi",
+    val notifOrders: Boolean = true,
+    val notifPromo: Boolean = true,
+    val notifCommunity: Boolean = true,
+    val gameSoundEnabled: Boolean = true
+)
+
+@Serializable
+data class ReviewLikeResponse(
+    val id: String = "",
+    val likesCount: Int = 0,
+    val isLiked: Boolean = false
+)
+
+@Serializable
+data class BlogLikerDto(
+    val userId: String = "",
+    val name: String = "Thành viên Urii",
+    val avatar: String? = null
+)
+
+@Serializable
+data class BlogLikersResponse(
+    val blogId: Int = 0,
+    val total: Int = 0,
+    val likers: List<BlogLikerDto> = emptyList()
+)
+
+@Serializable
+data class RewardsResponse(
+    val awarded: Int = 0,
+    val message: String = "",
+    val coins: Int = 0,
+    val streak: Int = 0,
+    val checkedInToday: Boolean = false,
+    val nextCheckInReward: Int = 100,
+    val dailyGameCoinsEarned: Int = 0,
+    val dailyGameCoinsCap: Int = 1000
+)
+
+@Serializable
+data class GameRewardRequest(
+    val amount: Int,
+    val game: String = "Urii Game"
+)
+
+@Serializable
+data class ServerSavedAddressDto(
+    val id: String = "",
+    val receiverName: String = "",
+    val phone: String = "",
+    val detail: String = "",
+    val ward: String = "",
+    val province: String = "",
+    val fullAddress: String = "",
+    val isDefault: Boolean = false
+)
+
+@Serializable
+data class SavedAddressesResponse(
+    val addresses: List<ServerSavedAddressDto> = emptyList(),
+    val defaultAddress: String? = null
 )
 
 @Serializable

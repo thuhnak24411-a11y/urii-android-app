@@ -135,7 +135,6 @@ import com.urii.app.feature.auth.GoogleCredentialHelper
 import com.urii.app.feature.auth.MobileOAuthBus
 import com.urii.app.feature.auth.UriiFormField
 import com.urii.app.feature.auth.UriiPrimaryButton
-import com.urii.app.feature.auth.UriiSecondaryButton
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -175,7 +174,10 @@ fun AccountHubScreen(
 
     LaunchedEffect(user?.id) {
         viewModel.rewardsStore.refresh(user?.id)
-        if (!user?.id.isNullOrBlank()) viewModel.loadProfileDetails()
+        if (!user?.id.isNullOrBlank()) {
+            viewModel.loadProfileDetails()
+            viewModel.syncRewardsFromServer()
+        }
     }
 
     if (showLogoutConfirm) {
@@ -196,10 +198,7 @@ fun AccountHubScreen(
         DailyCheckInDialog(
             rewards = rewards,
             rewardForDay = viewModel.rewardsStore::rewardForDay,
-            onCheckIn = {
-                val got = viewModel.rewardsStore.checkIn(user?.id)
-                if (got > 0) viewModel.showToast("Điểm danh thành công! +$got Xu Urii")
-            },
+            onCheckIn = { viewModel.performDailyCheckIn() },
             onDismiss = { showCheckIn = false }
         )
     }
@@ -452,6 +451,52 @@ class AccountViewModel @Inject constructor(
     private val _state = MutableStateFlow(AccountState())
     val state: StateFlow<AccountState> = _state.asStateFlow()
 
+    fun syncRewardsFromServer() {
+        val uid = sessionStore.currentUser.value?.id.orEmpty()
+        if (uid.isBlank()) return
+        viewModelScope.launch {
+            val res = repo.getMyRewards()
+            if (res is ApiResult.Success) {
+                val r = res.data
+                rewardsStore.applyServerSnapshot(
+                    userId = uid,
+                    coins = r.coins,
+                    streak = r.streak,
+                    checkedInToday = r.checkedInToday,
+                    nextCheckInReward = r.nextCheckInReward,
+                    dailyGameCoinsEarned = r.dailyGameCoinsEarned,
+                    dailyGameCoinsCap = r.dailyGameCoinsCap
+                )
+            }
+        }
+    }
+
+    fun performDailyCheckIn() {
+        val uid = sessionStore.currentUser.value?.id.orEmpty()
+        viewModelScope.launch {
+            when (val res = repo.dailyCheckIn()) {
+                is ApiResult.Success -> {
+                    val r = res.data
+                    rewardsStore.applyServerSnapshot(
+                        userId = uid,
+                        coins = r.coins,
+                        streak = r.streak,
+                        checkedInToday = r.checkedInToday,
+                        nextCheckInReward = r.nextCheckInReward,
+                        dailyGameCoinsEarned = r.dailyGameCoinsEarned,
+                        dailyGameCoinsCap = r.dailyGameCoinsCap
+                    )
+                    _state.update { it.copy(toast = r.message.ifBlank { "Điểm danh thành công!" }) }
+                }
+                is ApiResult.Error -> {
+                    // Fallback to local check-in if backend endpoint isn't deployed yet
+                    val got = rewardsStore.checkIn(uid)
+                    if (got > 0) _state.update { it.copy(toast = "Điểm danh thành công! +$got Xu Urii") }
+                }
+            }
+        }
+    }
+
     fun loadProfileDetails() {
         viewModelScope.launch {
             val res = repo.getMe()
@@ -563,33 +608,51 @@ class AccountViewModel @Inject constructor(
         val uid = sessionStore.currentUser.value?.id.orEmpty()
         if (uid.isBlank()) return
         viewModelScope.launch {
-            val local = addressStore.observeAddresses(uid).first().toMutableList()
             val provJob = async { repo.getProvinces() }
-            // Seed from Backend profile address if local address book is currently empty
-            if (local.isEmpty()) {
-                val meRes = repo.getMe()
-                if (meRes is ApiResult.Success) {
-                    val me = meRes.data
-                    _state.update { it.copy(remoteProfile = me) }
-                    val remoteAddr = me.address?.trim().orEmpty()
-                    if (remoteAddr.isNotBlank()) {
-                        val seeded = SavedAddress(
-                            id = "backend-default-$uid",
-                            receiverName = me.name.ifBlank { sessionStore.currentUser.value?.name.orEmpty() },
-                            phone = me.phone.orEmpty(),
-                            detail = remoteAddr,
-                            ward = "",
-                            province = "",
-                            fullAddress = remoteAddr,
-                            isDefault = true
-                        )
-                        addressStore.upsertAddress(uid, seeded)
-                        local.add(seeded)
+            val remoteRes = repo.getMyAddresses()
+            val list = if (remoteRes is ApiResult.Success && remoteRes.data.addresses.isNotEmpty()) {
+                val mapped = remoteRes.data.addresses.map {
+                    SavedAddress(
+                        id = it.id,
+                        receiverName = it.receiverName,
+                        phone = it.phone,
+                        detail = it.detail,
+                        ward = it.ward,
+                        province = it.province,
+                        fullAddress = it.fullAddress,
+                        isDefault = it.isDefault
+                    )
+                }
+                addressStore.saveAddresses(uid, mapped)
+                mapped
+            } else {
+                val local = addressStore.observeAddresses(uid).first().toMutableList()
+                if (local.isEmpty()) {
+                    val meRes = repo.getMe()
+                    if (meRes is ApiResult.Success) {
+                        val me = meRes.data
+                        _state.update { it.copy(remoteProfile = me) }
+                        val remoteAddr = me.address?.trim().orEmpty()
+                        if (remoteAddr.isNotBlank()) {
+                            val seeded = SavedAddress(
+                                id = "backend-default-$uid",
+                                receiverName = me.name.ifBlank { sessionStore.currentUser.value?.name.orEmpty() },
+                                phone = me.phone.orEmpty(),
+                                detail = remoteAddr,
+                                ward = "",
+                                province = "",
+                                fullAddress = remoteAddr,
+                                isDefault = true
+                            )
+                            addressStore.upsertAddress(uid, seeded)
+                            local.add(seeded)
+                        }
                     }
                 }
+                local
             }
             val prov = (provJob.await() as? ApiResult.Success)?.data.orEmpty()
-            _state.update { it.copy(addresses = local, provinces = prov) }
+            _state.update { it.copy(addresses = list, provinces = prov) }
         }
     }
 
@@ -607,9 +670,20 @@ class AccountViewModel @Inject constructor(
             addressStore.upsertAddress(uid, addr)
             val updated = addressStore.observeAddresses(uid).first()
             _state.update { it.copy(addresses = updated, toast = "Đã lưu địa chỉ!") }
-            val def = updated.firstOrNull { it.isDefault }
-            if (def != null) {
-                repo.updateProfile(UpdateProfileRequest(address = def.fullAddress))
+            val dto = com.urii.app.data.ServerSavedAddressDto(
+                id = addr.id,
+                receiverName = addr.receiverName,
+                phone = addr.phone,
+                detail = addr.detail,
+                ward = addr.ward,
+                province = addr.province,
+                fullAddress = addr.fullAddress,
+                isDefault = addr.isDefault
+            )
+            val remote = repo.upsertMyAddress(dto)
+            if (remote is ApiResult.Error) {
+                val def = updated.firstOrNull { it.isDefault }
+                if (def != null) repo.updateProfile(UpdateProfileRequest(address = def.fullAddress))
             }
         }
     }
@@ -620,6 +694,7 @@ class AccountViewModel @Inject constructor(
         viewModelScope.launch {
             addressStore.deleteAddress(uid, id)
             _state.update { it.copy(addresses = addressStore.observeAddresses(uid).first()) }
+            repo.deleteMyAddress(id)
         }
     }
 
@@ -1106,11 +1181,14 @@ private fun isValidBirthInput(raw: String): Boolean {
         iso != null -> { y = iso.groupValues[1].toInt(); mo = iso.groupValues[2].toInt(); d = iso.groupValues[3].toInt() }
         else -> return false
     }
-    if (y !in 1900..2100 || mo !in 1..12 || d !in 1..31) return false
-    return runCatching {
-        val ld = java.time.LocalDate.of(y, mo, d)
-        !ld.isAfter(java.time.LocalDate.now())
-    }.getOrDefault(false)
+    return if (y !in 1900..2100 || mo !in 1..12 || d !in 1..31) {
+        false
+    } else {
+        runCatching {
+            val ld = java.time.LocalDate.of(y, mo, d)
+            !ld.isAfter(java.time.LocalDate.now())
+        }.getOrDefault(false)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
