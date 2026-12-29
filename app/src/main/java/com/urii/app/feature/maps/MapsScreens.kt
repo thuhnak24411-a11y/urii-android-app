@@ -42,11 +42,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +62,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,14 +94,17 @@ import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
 import com.urii.app.core.common.ApiResult
 import com.urii.app.core.common.UriiImageDecoder
+import com.urii.app.core.designsystem.UriiCheckerboardStrip
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiEmptyView
 import com.urii.app.core.designsystem.UriiErrorView
+import com.urii.app.core.designsystem.UriiGradients
 import com.urii.app.core.designsystem.UriiLoadingView
 import com.urii.app.core.designsystem.UriiMonoStyle
 import com.urii.app.core.designsystem.UriiSpacing
 import com.urii.app.core.designsystem.UriiStatusBadge
 import com.urii.app.core.designsystem.UriiTopBar
+import com.urii.app.core.designsystem.UriiZoomableImageDialog
 import com.urii.app.core.network.ImageUrlResolver
 import com.urii.app.data.SampleMapDto
 import com.urii.app.data.SavedMapDto
@@ -200,9 +214,14 @@ class MapsViewModel @Inject constructor(
             if (res is ApiResult.Success) {
                 val prioritized = res.data.sortedByDescending { p ->
                     val n = p.name.lowercase()
-                    n.contains("hạt") || n.contains("kit") || n.contains("bảng") || n.contains("pegboard")
+                    when {
+                        n.contains("refill") || n.contains("bổ sung hạt") -> 3
+                        n.contains("hạt") -> 2
+                        n.contains("kit") || n.contains("bảng") || n.contains("pegboard") -> 1
+                        else -> 0
+                    }
                 }
-                onLoaded(prioritized.take(8))
+                onLoaded(prioritized)
             }
         }
     }
@@ -421,6 +440,7 @@ fun MapDetailScreen(
     onNeedAuth: () -> Unit,
     onOpenCustomOrder: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenSearch: () -> Unit = {},
     viewModel: MapsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -429,6 +449,8 @@ fun MapDetailScreen(
 
     val map = state.maps.firstOrNull { it.mapId == mapId || it.slug == mapId }
     val isSaved = map != null && state.savedMaps.any { it.mapId == map.mapId }
+    var zoomUrl by remember { mutableStateOf<String?>(null) }
+    var showGuideModal by remember { mutableStateOf(false) }
 
     val estTime = remember(map) {
         when {
@@ -439,18 +461,64 @@ fun MapDetailScreen(
         }
     }
 
+    zoomUrl?.let { url ->
+        UriiZoomableImageDialog(imageUrl = url, onDismiss = { zoomUrl = null })
+    }
+
+    if (showGuideModal && map != null) {
+        InAppMapGuideDialog(
+            map = map,
+            estTime = estTime,
+            onDismiss = { showGuideModal = false }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
-        UriiTopBar(
-            title = "Chi tiết map mẫu",
-            onBack = onBack,
-            actions = {
+        // Top bar with Back, Search pill (to find other maps/products) & Bookmark
+        Surface(color = UriiColors.SurfaceCard, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại", tint = UriiColors.PrimaryDark)
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = UriiColors.SurfaceContainer,
+                    border = BorderStroke(0.8.dp, UriiColors.OutlineVariant),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = onOpenSearch)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Filled.Search, null, tint = UriiColors.OnSurfaceVariant, modifier = Modifier.size(18.dp))
+                        Text(
+                            "Tìm mẫu map khác...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = UriiColors.OnSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 if (map != null) {
-                    IconButton(onClick = { viewModel.toggleSave(map.mapId, onNeedAuth) }) {
+                    IconButton(onClick = { viewModel.toggleSave(map.mapId, onNeedAuth) }, modifier = Modifier.size(40.dp)) {
                         Icon(if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Lưu", tint = UriiColors.Primary)
                     }
                 }
             }
-        )
+        }
         when {
             state.loading -> UriiLoadingView()
             map == null -> UriiErrorView("Không tìm thấy map mẫu.", onRetry = { viewModel.load() })
@@ -458,19 +526,42 @@ fun MapDetailScreen(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val resolvedMapImg = ImageUrlResolver.resolve(map.mainImage)
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = UriiColors.SurfaceCard,
                     border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
                     shadowElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable { if (!resolvedMapImg.isNullOrBlank()) zoomUrl = resolvedMapImg }
                 ) {
-                    AsyncImage(
-                        model = ImageUrlResolver.resolve(map.mainImage),
-                        contentDescription = map.mapName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().background(UriiColors.HeroCream)
-                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AsyncImage(
+                            model = resolvedMapImg,
+                            contentDescription = map.mapName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().background(UriiColors.HeroCream)
+                        )
+                        if (!resolvedMapImg.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.Black.copy(alpha = 0.55f),
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.ZoomIn, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Text("Phóng to", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Text(map.mapName, style = MaterialTheme.typography.headlineMedium, color = UriiColors.PrimaryDark)
@@ -486,6 +577,38 @@ fun MapDetailScreen(
                 )
                 if (!map.description.isNullOrBlank()) {
                     Text(map.description, style = MaterialTheme.typography.bodyMedium, color = UriiColors.OnSurfaceVariant)
+                }
+
+                // In-app PDF-style guide button
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = UriiColors.Cream,
+                    border = BorderStroke(1.dp, UriiColors.Primary.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showGuideModal = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, null, tint = UriiColors.Primary, modifier = Modifier.size(22.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Xem hướng dẫn chi tiết (Dạng tài liệu)",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = UriiColors.PrimaryDark
+                            )
+                            Text(
+                                "Xem trực tiếp trên ứng dụng — không cần tải PDF",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                color = UriiColors.OnCream
+                            )
+                        }
+                        Icon(Icons.Filled.PictureAsPdf, null, tint = UriiColors.Primary, modifier = Modifier.size(20.dp))
+                    }
                 }
 
                 // Requirements card (mirrors web sample-maps-detail)
@@ -965,6 +1088,127 @@ private suspend fun exportMapPdf(context: Context, map: BeadMapResult): Pair<Str
     }
 }
 
+/** Keeps the generated bead map alive while navigating to product detail or other tabs. Cleared on Home or new image pick. */
+object CreateMapSessionCache {
+    var selectedUri: Uri? = null
+    var result: BeadMapResult? = null
+    var gridSize: Float = 24f
+    var beadMm: Float = 5.0f
+
+    fun clear() {
+        selectedUri = null
+        result = null
+        gridSize = 24f
+        beadMm = 5.0f
+    }
+}
+
+@Composable
+private fun InAppMapGuideDialog(
+    map: SampleMapDto,
+    estTime: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = UriiColors.SurfaceCard,
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 28.dp)
+                .heightIn(max = 720.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // PDF-style cream brand header
+                Column(modifier = Modifier.fillMaxWidth().background(UriiGradients.WarmCream)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                "URII SHOPPING — Ủi cả thế giới",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = UriiColors.PrimaryDark
+                            )
+                            Text(
+                                "Tài liệu hướng dẫn xếp hạt trực tiếp",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Filled.Close, "Đóng", tint = UriiColors.PrimaryDark)
+                        }
+                    }
+                    UriiCheckerboardStrip(rows = 1, squareSize = 8.dp, primaryColor = UriiColors.Primary, secondaryColor = UriiColors.Cream)
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        map.mapName,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = UriiColors.PrimaryDark
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = UriiColors.HeroCream,
+                        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        AsyncImage(
+                            model = ImageUrlResolver.resolve(map.mainImage),
+                            contentDescription = map.mapName,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().height(210.dp).padding(8.dp)
+                        )
+                    }
+
+                    // Specs block like PDF sheet
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = UriiColors.SurfaceContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            MapReqRow("Độ khó:", map.difficulty ?: "Cơ bản")
+                            MapReqRow("Bàn ủi hạt (Pegboard):", map.gridSize ?: "32 x 32 ô")
+                            MapReqRow("Số lượng hạt dự kiến:", if (map.totalBeads > 0) "${map.totalBeads} hạt" else "Khoảng 200–300 hạt")
+                            MapReqRow("Loại hạt gợi ý:", map.beadType ?: "Perler / Artkal 2.6mm–5mm")
+                            MapReqRow("Thời gian thực hiện:", estTime)
+                        }
+                    }
+
+                    Text("Dụng cụ cần chuẩn bị", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
+                    Text(
+                        "• Bảng xếp hạt (Pegboard) đúng kích thước\n• Giấy nến / vải ủi chịu nhiệt\n• Nhíp gắp hạt đầu cong hoặc đầu nhọn\n• Bàn ủi khô (không bật hơi nước) và vật phẳng đè nguội",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = UriiColors.OnSurface
+                    )
+
+                    Text("Hướng dẫn từng bước", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
+                    MapStepItem(1, "Xếp đường viền ngoài trước", "Định hình khung ngoài trên bảng pegboard để hạn chế nhầm ô khi đi màu bên trong.", "Dùng nhíp gắp với hạt mini 2.6mm.")
+                    MapStepItem(2, "Điền màu từ vùng lớn đến chi tiết nhỏ", "Hoàn thiện các mảng nền lớn trước rồi mới chấm mắt, má hồng và điểm nhấn sáng.", "So sánh lại toàn bộ bảng trước khi ủi.")
+                    MapStepItem(3, "Ủi chảy đều & ép phẳng", "Phủ giấy nến, ủi mức nhiệt Cotton/Wool không hơi nước trong 10–20 giây mỗi mặt theo vòng tròn.", "Đặt sách nặng lên ngay khi vừa ủi xong để tránh cong.")
+
+                    UriiPrimaryButton("Đóng hướng dẫn", onClick = onDismiss)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun CreateMapScreen(
     onBack: () -> Unit,
@@ -974,26 +1218,33 @@ fun CreateMapScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedUri by remember { mutableStateOf<Uri?>(null) }
-    var gridSize by remember { mutableFloatStateOf(24f) }
-    var beadMm by remember { mutableFloatStateOf(5.0f) } // Midi 5mm | Mini 2.6mm
+    var selectedUri by remember { mutableStateOf(CreateMapSessionCache.selectedUri) }
+    var gridSize by remember { mutableFloatStateOf(CreateMapSessionCache.gridSize) }
+    var beadMm by remember { mutableFloatStateOf(CreateMapSessionCache.beadMm) } // Midi 5mm | Mini 2.6mm
     var generating by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<BeadMapResult?>(null) }
+    var result by remember { mutableStateOf(CreateMapSessionCache.result) }
     var showRuler by remember { mutableStateOf(true) }
     var showBeadHoles by remember { mutableStateOf(true) }
-    var suggestedProducts by remember { mutableStateOf<List<com.urii.app.data.ProductDto>>(emptyList()) }
+    var showIntroDialog by remember { mutableStateOf(false) }
+    var allProducts by remember { mutableStateOf<List<com.urii.app.data.ProductDto>>(emptyList()) }
 
     LaunchedEffect(Unit) {
-        viewModel.loadSuggestedProducts { list -> suggestedProducts = list }
+        viewModel.loadSuggestedProducts { list -> allProducts = list }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             selectedUri = uri
+            CreateMapSessionCache.selectedUri = uri
+            CreateMapSessionCache.result = null
+            result = null
             scope.launch {
                 generating = true
                 runCatching { generateBeadMap(context, uri, gridSize.toInt()) }
-                    .onSuccess { result = it }
+                    .onSuccess {
+                        result = it
+                        CreateMapSessionCache.result = it
+                    }
                     .onFailure { err ->
                         onShowMessage(err.message ?: "Không đọc được ảnh đã chọn.")
                     }
@@ -1004,20 +1255,91 @@ fun CreateMapScreen(
 
     val physicalCm = (gridSize.toInt() * beadMm) / 10f
 
+    if (showIntroDialog) {
+        AlertDialog(
+            onDismissRequest = { showIntroDialog = false },
+            containerColor = UriiColors.SurfaceCard,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Filled.AutoFixHigh, null, tint = UriiColors.Primary)
+                    Text("Hướng dẫn Tạo map từ ảnh", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Công cụ tự động chuyển ảnh của bạn thành sơ đồ hạt nhựa ủi theo ${BeadPaletteData.ALL.size} mã màu chuẩn Urii/Perler.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = UriiColors.OnSurface
+                    )
+                    Text("• Chọn ảnh rõ nét, chủ thể tách nền để map đẹp hơn.\n• Chọn loại hạt Midi 5mm hoặc Mini 2.6mm và kéo thanh kích thước lưới (16–40 ô).\n• Bật thước đo và kiểu hạt tròn để dễ đếm từng hàng.\n• Bấm vào từng mã màu có sẵn để mở đúng gói hạt refill.\n• Map sẽ được giữ lại khi bạn chuyển màn hình và chỉ đặt lại khi về Trang chủ hoặc chọn ảnh mới.", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showIntroDialog = false }) {
+                    Text("Đã hiểu", color = UriiColors.Primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
-        UriiTopBar("Tạo map từ ảnh", onBack = onBack)
+        UriiTopBar(
+            title = "Tạo map từ ảnh",
+            onBack = onBack,
+            actions = {
+                IconButton(onClick = { showIntroDialog = true }) {
+                    Icon(Icons.Filled.Info, "Giới thiệu", tint = UriiColors.Primary)
+                }
+            }
+        )
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "Chọn ảnh bất kỳ để chuyển thành bản đồ hạt nhựa ủi theo bảng ${BeadPaletteData.ALL.size} mã màu chuẩn Urii/Perler, kèm thước đo & sản phẩm gợi ý.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = UriiColors.OnSurfaceVariant
-            )
+            // Hero intro card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().background(UriiGradients.WarmCream)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(46.dp).clip(CircleShape).background(UriiGradients.BrandRed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.AutoFixHigh, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "Biến ảnh yêu thích thành sơ đồ Perler",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = UriiColors.PrimaryDark
+                            )
+                            Text(
+                                "Bảng ${BeadPaletteData.ALL.size} mã màu chuẩn, thước đo thực tế & gợi ý gói hạt sẵn kho.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
+                            Text(
+                                "Xem hướng dẫn chi tiết →",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = UriiColors.Primary,
+                                modifier = Modifier.clickable { showIntroDialog = true }
+                            )
+                        }
+                    }
+                    UriiCheckerboardStrip(rows = 1, squareSize = 7.dp, primaryColor = UriiColors.Primary, secondaryColor = UriiColors.Cream)
+                }
+            }
 
             UriiPrimaryButton(
-                text = if (selectedUri == null) "Chọn ảnh từ thư viện" else "Chọn ảnh khác",
+                text = if (selectedUri == null) "Chọn ảnh từ thư viện" else "Chọn ảnh khác (reset map)",
                 loading = generating,
                 onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             )
@@ -1031,7 +1353,10 @@ fun CreateMapScreen(
                         shape = RoundedCornerShape(999.dp),
                         color = if (sel) UriiColors.Primary else UriiColors.SurfaceCard,
                         border = if (sel) null else BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { beadMm = mm }
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable {
+                            beadMm = mm
+                            CreateMapSessionCache.beadMm = mm
+                        }
                     ) {
                         Text(label, style = MaterialTheme.typography.labelSmall, color = if (sel) UriiColors.OnPrimary else UriiColors.OnSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                     }
@@ -1045,7 +1370,10 @@ fun CreateMapScreen(
                 }
                 Slider(
                     value = gridSize,
-                    onValueChange = { gridSize = it },
+                    onValueChange = {
+                        gridSize = it
+                        CreateMapSessionCache.gridSize = it
+                    },
                     valueRange = 16f..40f,
                     steps = 5,
                     colors = SliderDefaults.colors(thumbColor = UriiColors.Primary, activeTrackColor = UriiColors.Primary),
@@ -1054,7 +1382,10 @@ fun CreateMapScreen(
                             scope.launch {
                                 generating = true
                                 runCatching { generateBeadMap(context, u, gridSize.toInt()) }
-                                    .onSuccess { result = it }
+                                    .onSuccess {
+                                        result = it
+                                        CreateMapSessionCache.result = it
+                                    }
                                     .onFailure { err ->
                                         onShowMessage(err.message ?: "Không đọc được ảnh đã chọn.")
                                     }
@@ -1154,15 +1485,17 @@ fun CreateMapScreen(
                 }
 
                 // Suggested matching products from Urii catalog (web parity)
-                if (suggestedProducts.isNotEmpty()) {
+                if (allProducts.isNotEmpty()) {
                     Text("Sản phẩm gợi ý cho map này", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(suggestedProducts.take(6), key = { it.effectiveId }) { prod ->
+                        items(allProducts.take(8), key = { it.effectiveId }) { prod ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = UriiColors.SurfaceCard,
                                 border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
-                                modifier = Modifier.size(width = 136.dp, height = 166.dp).clip(RoundedCornerShape(14.dp)).clickable { onOpenProduct(prod.effectiveId) }
+                                modifier = Modifier.size(width = 136.dp, height = 166.dp).clip(RoundedCornerShape(14.dp)).clickable {
+                                    onOpenProduct(prod.slug.ifBlank { prod.effectiveId })
+                                }
                             ) {
                                 Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     AsyncImage(
@@ -1204,8 +1537,8 @@ fun CreateMapScreen(
                     color = UriiColors.PrimaryDark
                 )
                 map.counts.forEach { (color, count) ->
-                    val matchedProduct = remember(suggestedProducts, color) {
-                        findMatchingBeadProduct(suggestedProducts, color)
+                    val matchedProduct = remember(allProducts, color) {
+                        findMatchingBeadProduct(allProducts, color)
                     }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -1219,16 +1552,12 @@ fun CreateMapScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .then(
                                 if (color.inStock) {
-                                    Modifier.background(
-                                        androidx.compose.ui.graphics.Brush.linearGradient(
-                                            colors = listOf(UriiColors.Cream, Color(0xFFFFFBF2), Color(0xFFFFF0EE))
-                                        )
-                                    )
+                                    Modifier.background(UriiGradients.WarmCream)
                                 } else Modifier
                             )
                             .clickable(enabled = matchedProduct != null || color.inStock) {
                                 if (matchedProduct != null) {
-                                    onOpenProduct(matchedProduct.effectiveId)
+                                    onOpenProduct(matchedProduct.slug.ifBlank { matchedProduct.effectiveId })
                                 } else {
                                     onShowMessage("Màu ${color.code} thuộc nhóm hạt refill ${color.prefix} — hãy xem sản phẩm gợi ý phía trên!")
                                 }
@@ -1243,9 +1572,7 @@ fun CreateMapScreen(
                                 Modifier
                                     .size(28.dp)
                                     .background(Color(color.argb), RoundedCornerShape(8.dp))
-                                    .then(
-                                        Modifier.clip(RoundedCornerShape(8.dp))
-                                    )
+                                    .clip(RoundedCornerShape(8.dp))
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(
@@ -1280,17 +1607,15 @@ private fun findMatchingBeadProduct(
     color: BeadColor
 ): com.urii.app.data.ProductDto? {
     val slug = color.slug?.lowercase().orEmpty()
-    if (slug.isNotBlank()) {
-        products.firstOrNull {
-            it.effectiveId.equals(slug, true) ||
-                it.slug.equals(slug, true) ||
-                it.effectiveId.lowercase().contains("refill-${color.prefix.lowercase()}") ||
-                it.slug.lowercase().contains("refill-${color.prefix.lowercase()}")
-        }?.let { return it }
-    }
+    val prefixKey = "refill-${color.prefix.lowercase()}"
+    products.firstOrNull {
+        (slug.isNotBlank() && (it.slug.equals(slug, true) || it.effectiveId.equals(slug, true))) ||
+            it.slug.lowercase().contains(prefixKey) ||
+            it.effectiveId.lowercase().contains(prefixKey)
+    }?.let { return it }
     return products.firstOrNull { p ->
         val n = p.name.lowercase()
-        (n.contains("refill") || n.contains("hạt")) &&
-            (n.contains("nhóm ${color.prefix.lowercase()}") || n.contains("mã ${color.prefix.lowercase()}") || n.contains(" ${color.prefix.lowercase()} "))
+        (n.contains("refill") || n.contains("bổ sung hạt") || n.contains("hạt")) &&
+            (n.contains("mã màu ${color.prefix.lowercase()}") || n.contains("nhóm ${color.prefix.lowercase()}") || n.contains("[${color.prefix.lowercase()}]"))
     } ?: if (color.inStock) products.firstOrNull { it.name.lowercase().contains("hạt") } else null
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Urii Shopping</string>
+    <string name="app_tagline">Iron the whole world</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_products">Shop</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_community">Community</string>
+    <string name="nav_account">Account</string>
+    <string name="coming_soon">Coming soon</string>
+</resources>

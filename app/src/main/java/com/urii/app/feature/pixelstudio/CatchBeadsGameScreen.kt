@@ -95,10 +95,10 @@ private data class CatchLevelConfig(
 )
 
 private val CATCH_LEVELS = listOf(
-    CatchLevelConfig(1, "Cấp 1", targetScore = 150, maxTimeSec = 45f, spawnIntervalSec = 0.88f, fallSpeed = 0.36f, telegraphSec = 0.0f, coinReward = 140),
-    CatchLevelConfig(2, "Cấp 2", targetScore = 280, maxTimeSec = 50f, spawnIntervalSec = 0.72f, fallSpeed = 0.44f, telegraphSec = 0.42f, coinReward = 240),
-    CatchLevelConfig(3, "Cấp 3", targetScore = 440, maxTimeSec = 55f, spawnIntervalSec = 0.60f, fallSpeed = 0.50f, telegraphSec = 0.48f, coinReward = 340),
-    CatchLevelConfig(4, "Cấp 4", targetScore = 620, maxTimeSec = 60f, spawnIntervalSec = 0.50f, fallSpeed = 0.58f, telegraphSec = 0.55f, coinReward = 450),
+    CatchLevelConfig(1, "Cấp 1", targetScore = 180, maxTimeSec = 45f, spawnIntervalSec = 0.84f, fallSpeed = 0.38f, telegraphSec = 0.0f, coinReward = 20),
+    CatchLevelConfig(2, "Cấp 2", targetScore = 320, maxTimeSec = 48f, spawnIntervalSec = 0.68f, fallSpeed = 0.46f, telegraphSec = 0.42f, coinReward = 35),
+    CatchLevelConfig(3, "Cấp 3", targetScore = 490, maxTimeSec = 50f, spawnIntervalSec = 0.56f, fallSpeed = 0.53f, telegraphSec = 0.48f, coinReward = 55),
+    CatchLevelConfig(4, "Cấp 4", targetScore = 700, maxTimeSec = 55f, spawnIntervalSec = 0.46f, fallSpeed = 0.62f, telegraphSec = 0.55f, coinReward = 80),
 )
 
 private val SPAWN_LANES = listOf(0.11f, 0.27f, 0.43f, 0.59f, 0.75f, 0.89f)

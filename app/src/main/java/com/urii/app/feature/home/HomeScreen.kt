@@ -244,6 +244,52 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun performDailyCheckIn(onDone: (Int) -> Unit) {
+        val uid = sessionStore.currentUser.value?.id
+        val localReward = rewardsStore.checkIn(uid)
+        if (localReward > 0) {
+            onDone(localReward)
+        }
+        if (authRepository.isLoggedIn() && !uid.isNullOrBlank() && localReward > 0) {
+            viewModelScope.launch {
+                val res = repo.dailyCheckIn()
+                if (res is ApiResult.Success) {
+                    val r = res.data
+                    rewardsStore.applyServerSnapshot(
+                        userId = uid,
+                        coins = r.coins,
+                        streak = r.streak,
+                        checkedInToday = r.checkedInToday,
+                        nextCheckInReward = r.nextCheckInReward,
+                        dailyGameCoinsEarned = r.dailyGameCoinsEarned,
+                        dailyGameCoinsCap = r.dailyGameCoinsCap,
+                    )
+                }
+            }
+        }
+    }
+
+    fun syncRewardsFromServer() {
+        val uid = sessionStore.currentUser.value?.id
+        rewardsStore.refresh(uid)
+        if (!authRepository.isLoggedIn() || uid.isNullOrBlank()) return
+        viewModelScope.launch {
+            val res = repo.getMyRewards()
+            if (res is ApiResult.Success) {
+                val r = res.data
+                rewardsStore.applyServerSnapshot(
+                    userId = uid,
+                    coins = r.coins,
+                    streak = r.streak,
+                    checkedInToday = r.checkedInToday,
+                    nextCheckInReward = r.nextCheckInReward,
+                    dailyGameCoinsEarned = r.dailyGameCoinsEarned,
+                    dailyGameCoinsCap = r.dailyGameCoinsCap,
+                )
+            }
+        }
+    }
+
     fun consumeToast() = _state.update { it.copy(toast = null) }
 }
 
@@ -264,6 +310,7 @@ fun HomeScreen(
     onOpenSupportChat: () -> Unit,
     onOpenPixelStudio: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenSearch: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -271,11 +318,16 @@ fun HomeScreen(
     val currentUser by viewModel.sessionStore.currentUser.collectAsStateWithLifecycle()
     var showCheckInPopup by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        // Task 10: reset Create Map draft when returning to Home
+        com.urii.app.feature.maps.CreateMapSessionCache.clear()
+    }
     LaunchedEffect(isLoggedIn) {
         viewModel.refreshUserBadges()
+        viewModel.syncRewardsFromServer()
     }
     LaunchedEffect(currentUser?.id) {
-        viewModel.rewardsStore.refresh(currentUser?.id)
+        viewModel.syncRewardsFromServer()
         if (viewModel.rewardsStore.shouldAutoShowCheckIn(currentUser?.id)) {
             showCheckInPopup = true
             viewModel.rewardsStore.markCheckInPopupShownToday(currentUser?.id)
@@ -283,7 +335,7 @@ fun HomeScreen(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshUserBadges()
-        viewModel.rewardsStore.refresh(currentUser?.id)
+        viewModel.syncRewardsFromServer()
     }
 
     if (showCheckInPopup) {
@@ -291,8 +343,9 @@ fun HomeScreen(
             rewards = rewards,
             rewardForDay = viewModel.rewardsStore::rewardForDay,
             onCheckIn = {
-                val got = viewModel.rewardsStore.checkIn(currentUser?.id)
-                if (got > 0) onShowMessage("Điểm danh thành công! +$got Xu Urii")
+                viewModel.performDailyCheckIn { got ->
+                    onShowMessage("Điểm danh thành công! +$got Xu Urii")
+                }
             },
             onDismiss = { showCheckInPopup = false },
         )
@@ -320,7 +373,8 @@ fun HomeScreen(
         onOpenCustomOrder = onOpenCustomOrder,
         onOpenBlogList = onOpenBlogList,
         onOpenBlogDetail = onOpenBlogDetail,
-        onOpenPixelStudio = onOpenPixelStudio
+        onOpenPixelStudio = onOpenPixelStudio,
+        onOpenSearch = onOpenSearch
     )
 }
 
@@ -341,7 +395,8 @@ internal fun HomeScreenContent(
     onOpenCustomOrder: () -> Unit,
     onOpenBlogList: () -> Unit,
     onOpenBlogDetail: (String) -> Unit,
-    onOpenPixelStudio: () -> Unit
+    onOpenPixelStudio: () -> Unit,
+    onOpenSearch: (() -> Unit)? = null
 ) {
     val query = state.searchQuery.trim().lowercase()
     val filteredProducts = if (query.isEmpty()) state.products else state.products.filter {
@@ -367,50 +422,83 @@ internal fun HomeScreenContent(
             onOpenCart = onOpenCart
         )
 
-        // Search pill bar
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = {
-                Text(
-                    "Tìm hạt ủi, kit DIY, map...",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = UriiColors.OnSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = UriiColors.OnSurfaceVariant
-                )
-            },
-            trailingIcon = {
-                if (state.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchChange("") }) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Xóa tìm kiếm",
-                            tint = UriiColors.OnSurfaceVariant
-                        )
-                    }
+        // Search pill bar (tapping opens dedicated GlobalSearchScreen when wired)
+        if (onOpenSearch != null) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = UriiColors.SurfaceCard,
+                border = BorderStroke(1.dp, UriiColors.OutlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = UriiSpacing.PageMargin, vertical = 4.dp)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onOpenSearch)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = UriiColors.OnSurfaceVariant
+                    )
+                    Text(
+                        "Tìm hạt ủi, kit DIY, map mẫu...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = UriiColors.OnSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-            },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = UriiColors.OnSurface),
-            shape = RoundedCornerShape(999.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = UriiColors.SurfaceCard,
-                unfocusedContainerColor = UriiColors.SurfaceCard,
-                focusedBorderColor = UriiColors.Primary,
-                unfocusedBorderColor = UriiColors.OutlineVariant
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = UriiSpacing.PageMargin, vertical = 4.dp)
-        )
+            }
+        } else {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = onSearchChange,
+                placeholder = {
+                    Text(
+                        "Tìm hạt ủi, kit DIY, map...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = UriiColors.OnSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = UriiColors.OnSurfaceVariant
+                    )
+                },
+                trailingIcon = {
+                    if (state.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchChange("") }) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Xóa tìm kiếm",
+                                tint = UriiColors.OnSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = UriiColors.OnSurface),
+                shape = RoundedCornerShape(999.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = UriiColors.SurfaceCard,
+                    unfocusedContainerColor = UriiColors.SurfaceCard,
+                    focusedBorderColor = UriiColors.Primary,
+                    unfocusedBorderColor = UriiColors.OutlineVariant
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = UriiSpacing.PageMargin, vertical = 4.dp)
+            )
+        }
 
         when {
             state.loading -> UriiLoadingView(message = "Đang tải trang chủ...")

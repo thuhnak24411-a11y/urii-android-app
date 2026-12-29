@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -24,13 +26,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SupportAgent
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +52,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +66,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,6 +80,7 @@ import com.urii.app.core.common.CurrencyFormatter
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiEmptyView
 import com.urii.app.core.designsystem.UriiErrorView
+import com.urii.app.core.designsystem.UriiGradients
 import com.urii.app.core.designsystem.UriiLoadingView
 import com.urii.app.core.designsystem.UriiProductCard
 import com.urii.app.core.designsystem.UriiSpacing
@@ -87,7 +104,6 @@ import androidx.compose.ui.text.font.FontWeight
 import com.urii.app.core.datastore.UriiSettingsStore
 import com.urii.app.data.UriiRepository
 import com.urii.app.domain.repository.AuthRepository
-import com.urii.app.feature.auth.UriiPrimaryButton
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,7 +117,24 @@ enum class ProductSort(val label: String) {
     DEFAULT("Mặc định"),
     PRICE_ASC("Giá tăng"),
     PRICE_DESC("Giá giảm"),
-    SALE("Đang giảm giá")
+    SALE("Đang giảm giá"),
+    RATING_DESC("Đánh giá cao")
+}
+
+enum class RatingFilter(val key: String, val label: String) {
+    ALL("all", "Tất cả"),
+    GTE_4_5("4.5", "4.5★+"),
+    GTE_4("4.0", "4.0★+"),
+    GTE_3_5("3.5", "3.5★+"),
+    GTE_3("3.0", "3.0★+"),
+    BELOW_3("below-3", "Dưới 3★")
+}
+
+enum class PriceRangeFilter(val label: String) {
+    ALL("Tất cả"),
+    UNDER_30K("Dưới 30k"),
+    RANGE_30_100K("30k – 100k"),
+    OVER_100K("Trên 100k")
 }
 
 data class CatalogUiState(
@@ -113,6 +146,8 @@ data class CatalogUiState(
     val selectedCategory: String? = null,
     val searchQuery: String = "",
     val sort: ProductSort = ProductSort.DEFAULT,
+    val ratingFilter: RatingFilter = RatingFilter.ALL,
+    val priceRange: PriceRangeFilter = PriceRangeFilter.ALL,
     val favoritesOnly: Boolean = false,
     val toast: String? = null
 )
@@ -168,9 +203,29 @@ class CatalogViewModel @Inject constructor(
         }
     }
 
-    fun selectCategory(id: String?) = _state.update { it.copy(selectedCategory = id) }
     fun setSearch(q: String) = _state.update { it.copy(searchQuery = q) }
-    fun setSort(s: ProductSort) = _state.update { it.copy(sort = s) }
+    fun applyFilters(
+        category: String?,
+        rating: RatingFilter,
+        priceRange: PriceRangeFilter,
+        sort: ProductSort
+    ) = _state.update {
+        it.copy(
+            selectedCategory = category,
+            ratingFilter = rating,
+            priceRange = priceRange,
+            sort = sort
+        )
+    }
+
+    fun resetFilters() = _state.update {
+        it.copy(
+            selectedCategory = null,
+            ratingFilter = RatingFilter.ALL,
+            priceRange = PriceRangeFilter.ALL,
+            sort = ProductSort.DEFAULT
+        )
+    }
     fun toggleLike(productId: String, onNeedAuth: () -> Unit) {
         if (!authRepository.isLoggedIn()) { onNeedAuth(); return }
         val liked = _state.value.likedIds.contains(productId)
@@ -208,6 +263,7 @@ fun ProductListScreen(
     viewModel: CatalogViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showFilterDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialCategory, favoritesOnly) {
         viewModel.init(initialCategory, favoritesOnly)
@@ -216,70 +272,226 @@ fun ProductListScreen(
         state.toast?.let { onShowMessage(it); viewModel.consumeToast() }
     }
 
-    val filtered = remember(state.products, state.selectedCategory, state.searchQuery, state.sort, state.favoritesOnly, state.likedIds) {
+    val activeFilterCount = remember(state.selectedCategory, state.ratingFilter, state.priceRange, state.sort, favoritesOnly) {
+        var count = 0
+        if (!favoritesOnly && !state.selectedCategory.isNullOrBlank()) count++
+        if (state.ratingFilter != RatingFilter.ALL) count++
+        if (state.priceRange != PriceRangeFilter.ALL) count++
+        if (state.sort != ProductSort.DEFAULT) count++
+        count
+    }
+
+    val filtered = remember(
+        state.products,
+        state.selectedCategory,
+        state.searchQuery,
+        state.sort,
+        state.ratingFilter,
+        state.priceRange,
+        state.favoritesOnly,
+        state.likedIds
+    ) {
         var list = state.products
         if (state.favoritesOnly) list = list.filter { state.likedIds.contains(it.effectiveId) }
         if (!state.selectedCategory.isNullOrBlank()) list = list.filter { it.category.equals(state.selectedCategory, true) }
         val q = state.searchQuery.trim().lowercase()
-        if (q.isNotEmpty()) list = list.filter { it.name.lowercase().contains(q) }
+        if (q.isNotEmpty()) list = list.filter { it.name.lowercase().contains(q) || it.category.lowercase().contains(q) }
+        list = when (state.ratingFilter) {
+            RatingFilter.ALL -> list
+            RatingFilter.GTE_4_5 -> list.filter { it.rating >= 4.5 }
+            RatingFilter.GTE_4 -> list.filter { it.rating >= 4.0 }
+            RatingFilter.GTE_3_5 -> list.filter { it.rating >= 3.5 }
+            RatingFilter.GTE_3 -> list.filter { it.rating >= 3.0 }
+            RatingFilter.BELOW_3 -> list.filter { it.rating < 3.0 }
+        }
+        list = when (state.priceRange) {
+            PriceRangeFilter.ALL -> list
+            PriceRangeFilter.UNDER_30K -> list.filter { it.displayPrice < 30_000L }
+            PriceRangeFilter.RANGE_30_100K -> list.filter { it.displayPrice in 30_000L..100_000L }
+            PriceRangeFilter.OVER_100K -> list.filter { it.displayPrice > 100_000L }
+        }
         when (state.sort) {
             ProductSort.DEFAULT -> list
             ProductSort.PRICE_ASC -> list.sortedBy { it.displayPrice }
             ProductSort.PRICE_DESC -> list.sortedByDescending { it.displayPrice }
             ProductSort.SALE -> list.filter { it.isSale }
+            ProductSort.RATING_DESC -> list.sortedByDescending { it.rating }
         }
+    }
+
+    if (showFilterDialog) {
+        var draftCat by remember { mutableStateOf(state.selectedCategory) }
+        var draftRating by remember { mutableStateOf(state.ratingFilter) }
+        var draftPrice by remember { mutableStateOf(state.priceRange) }
+        var draftSort by remember { mutableStateOf(state.sort) }
+        AlertDialog(
+            onDismissRequest = { showFilterDialog = false },
+            containerColor = UriiColors.SurfaceCard,
+            title = {
+                Text(
+                    "Bộ lọc sản phẩm",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = UriiColors.PrimaryDark
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (!favoritesOnly && state.categories.isNotEmpty()) {
+                        Text("Danh mục", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterPill("Tất cả", draftCat == null) { draftCat = null }
+                            state.categories.forEach { cat ->
+                                FilterPill(cat.name, draftCat == cat.id) { draftCat = cat.id }
+                            }
+                        }
+                    }
+
+                    Text("Đánh giá", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RatingFilter.entries.forEach { rf ->
+                            FilterPill(rf.label, draftRating == rf, activeBg = UriiColors.Cream, activeFg = UriiColors.OnCream) {
+                                draftRating = rf
+                            }
+                        }
+                    }
+
+                    Text("Khoảng giá", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PriceRangeFilter.entries.forEach { pr ->
+                            FilterPill(pr.label, draftPrice == pr) { draftPrice = pr }
+                        }
+                    }
+
+                    Text("Sắp xếp", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProductSort.entries.forEach { s ->
+                            FilterPill(s.label, draftSort == s, activeBg = UriiColors.Cream, activeFg = UriiColors.OnCream) {
+                                draftSort = s
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = UriiColors.Primary,
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable {
+                        viewModel.applyFilters(draftCat, draftRating, draftPrice, draftSort)
+                        showFilterDialog = false
+                    }
+                ) {
+                    Text(
+                        "Áp dụng",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = UriiColors.OnPrimary,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    viewModel.resetFilters()
+                    showFilterDialog = false
+                }) {
+                    Text("Đặt lại", color = UriiColors.OnSurfaceVariant)
+                }
+            }
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar(title = if (favoritesOnly) "Sản phẩm yêu thích" else "Sản phẩm", onBack = onBack)
 
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = viewModel::setSearch,
-            placeholder = {
-                Text(
-                    "Tìm sản phẩm...",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = UriiColors.OnSurfaceVariant
-                )
-            },
-            leadingIcon = { Icon(Icons.Filled.Search, null, tint = UriiColors.OnSurfaceVariant) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = UriiColors.OnSurface),
-            shape = RoundedCornerShape(999.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = UriiColors.SurfaceCard,
-                unfocusedContainerColor = UriiColors.SurfaceCard,
-                focusedBorderColor = UriiColors.Primary,
-                unfocusedBorderColor = UriiColors.OutlineVariant
-            ),
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = UriiSpacing.PageMargin, vertical = 8.dp)
-        )
-
-        if (!favoritesOnly) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = UriiSpacing.PageMargin, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = UriiSpacing.PageMargin, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = viewModel::setSearch,
+                placeholder = {
+                    Text(
+                        "Tìm sản phẩm...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = UriiColors.OnSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = { Icon(Icons.Filled.Search, null, tint = UriiColors.OnSurfaceVariant) },
+                trailingIcon = {
+                    if (state.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.setSearch("") }) {
+                            Icon(Icons.Filled.Close, "Xóa", tint = UriiColors.OnSurfaceVariant)
+                        }
+                    }
+                },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = UriiColors.OnSurface),
+                shape = RoundedCornerShape(999.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = UriiColors.SurfaceCard,
+                    unfocusedContainerColor = UriiColors.SurfaceCard,
+                    focusedBorderColor = UriiColors.Primary,
+                    unfocusedBorderColor = UriiColors.OutlineVariant
+                ),
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (activeFilterCount > 0) UriiColors.Primary else UriiColors.SurfaceCard,
+                border = if (activeFilterCount > 0) null else BorderStroke(1.dp, UriiColors.OutlineVariant),
+                modifier = Modifier
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { showFilterDialog = true }
             ) {
-                item {
-                    FilterPill("Tất cả", state.selectedCategory == null) { viewModel.selectCategory(null) }
-                }
-                items(state.categories, key = { it.id }) { cat ->
-                    FilterPill(cat.name, state.selectedCategory == cat.id) { viewModel.selectCategory(cat.id) }
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Tune,
+                        contentDescription = "Bộ lọc",
+                        tint = if (activeFilterCount > 0) UriiColors.OnPrimary else UriiColors.PrimaryDark,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = if (activeFilterCount > 0) "Lọc ($activeFilterCount)" else "Lọc",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = if (activeFilterCount > 0) UriiColors.OnPrimary else UriiColors.PrimaryDark
+                    )
                 }
             }
         }
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = UriiSpacing.PageMargin, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(ProductSort.entries) { sort ->
-                FilterPill(sort.label, state.sort == sort, activeBg = UriiColors.Cream, activeFg = UriiColors.OnCream) {
-                    viewModel.setSort(sort)
-                }
+        if (activeFilterCount > 0) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = UriiSpacing.PageMargin, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Đang hiển thị ${filtered.size} sản phẩm • $activeFilterCount bộ lọc",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = UriiColors.OnSurfaceVariant
+                )
+                Text(
+                    "Xóa lọc",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = UriiColors.Primary,
+                    modifier = Modifier.clickable { viewModel.resetFilters() }
+                )
             }
         }
 
@@ -349,6 +561,7 @@ data class ProductDetailUiState(
     val loading: Boolean = true,
     val error: String? = null,
     val product: ProductDto? = null,
+    val similarProducts: List<ProductDto> = emptyList(),
     val reviews: List<ReviewDto> = emptyList(),
     val likedReviewIds: Set<String> = emptySet(),
     val isLiked: Boolean = false,
@@ -393,19 +606,27 @@ class ProductDetailViewModel @Inject constructor(
                 _state.update { it.copy(loading = false, error = productsRes.message) }
                 return@launch
             }
-            val product = (productsRes as ApiResult.Success).data.firstOrNull {
+            val allProducts = (productsRes as ApiResult.Success).data
+            val product = allProducts.firstOrNull {
                 it.effectiveId == productId || it.slug == productId
             }
             if (product == null) {
                 _state.update { it.copy(loading = false, error = "Không tìm thấy sản phẩm.") }
                 return@launch
             }
+            val sameCat = allProducts.filter {
+                it.effectiveId != product.effectiveId && it.category.equals(product.category, true)
+            }
+            val similar = (sameCat + allProducts.filter {
+                it.effectiveId != product.effectiveId && !it.category.equals(product.category, true)
+            }.sortedByDescending { it.rating }).take(8)
             val reviewsJob = async { repo.getProductReviews(product.effectiveId) }
             val likedJob = async { if (authRepository.isLoggedIn()) repo.getLikedProductIds() else ApiResult.Success(emptySet()) }
             _state.update {
                 it.copy(
                     loading = false,
                     product = product,
+                    similarProducts = similar,
                     reviews = (reviewsJob.await() as? ApiResult.Success)?.data.orEmpty(),
                     isLiked = (likedJob.await() as? ApiResult.Success)?.data?.contains(product.effectiveId) == true
                 )
@@ -424,14 +645,27 @@ class ProductDetailViewModel @Inject constructor(
         }
     }
 
-    fun addToCart(variantIndex: Int?, qty: Int, onNeedAuth: () -> Unit) {
+    fun addToCart(
+        variantIndex: Int?,
+        qty: Int,
+        onNeedAuth: () -> Unit,
+        onSuccess: (() -> Unit)? = null
+    ) {
         val product = _state.value.product ?: return
         if (!authRepository.isLoggedIn()) { onNeedAuth(); return }
         val variantName = variantIndex?.let { product.variants.getOrNull(it)?.name }
         viewModelScope.launch {
             _state.update { it.copy(adding = true) }
             when (val res = repo.addToCart(product.effectiveId, variantIndex, variantName, qty)) {
-                is ApiResult.Success -> _state.update { it.copy(adding = false, toast = "Đã thêm $qty sản phẩm vào giỏ hàng!") }
+                is ApiResult.Success -> {
+                    _state.update {
+                        it.copy(
+                            adding = false,
+                            toast = if (onSuccess == null) "Đã thêm $qty sản phẩm vào giỏ hàng!" else null
+                        )
+                    }
+                    onSuccess?.invoke()
+                }
                 is ApiResult.Error -> _state.update { it.copy(adding = false, toast = res.message) }
             }
         }
@@ -447,6 +681,11 @@ fun ProductDetailScreen(
     onNeedAuth: () -> Unit,
     onOpenCart: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenHome: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
+    onBuyNowToCheckout: () -> Unit = onOpenCart,
+    onOpenProduct: (String) -> Unit = {},
     viewModel: ProductDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -464,19 +703,52 @@ fun ProductDetailScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
-        UriiTopBar(
-            title = "Chi tiết sản phẩm",
-            onBack = onBack,
-            actions = {
-                IconButton(onClick = { viewModel.toggleLike(onNeedAuth) }) {
-                    Icon(
-                        imageVector = if (state.isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = "Yêu thích",
-                        tint = if (state.isLiked) UriiColors.Secondary else UriiColors.OnSurface
-                    )
+        // Shopee-inspired top bar with Back, Search pill, Cart & Home
+        Surface(color = UriiColors.SurfaceCard, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại", tint = UriiColors.PrimaryDark)
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = UriiColors.SurfaceContainer,
+                    border = BorderStroke(0.8.dp, UriiColors.OutlineVariant),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = onOpenSearch)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Filled.Search, null, tint = UriiColors.OnSurfaceVariant, modifier = Modifier.size(18.dp))
+                        Text(
+                            "Tìm sản phẩm Urii...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = UriiColors.OnSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                IconButton(onClick = onOpenCart, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Filled.ShoppingCart, "Giỏ hàng", tint = UriiColors.PrimaryDark)
+                }
+                IconButton(onClick = onOpenHome, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Filled.Home, "Trang chủ", tint = UriiColors.PrimaryDark)
                 }
             }
-        )
+        }
 
         when {
             state.loading -> UriiLoadingView()
@@ -526,38 +798,105 @@ fun ProductDetailScreen(
                         }
                     }
 
-                    Column(
-                        modifier = Modifier.padding(UriiSpacing.PageMargin),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    // Shopee-style highlight promo strip in Urii palette
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(UriiGradients.BrandRed)
+                            .padding(horizontal = UriiSpacing.PageMargin, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Filled.ConfirmationNumber, null, tint = Color(0xFFFFF0C2), modifier = Modifier.size(16.dp))
                             Text(
-                                CurrencyFormatter.formatVnd(displayPrice),
-                                style = MaterialTheme.typography.headlineLarge,
-                                color = UriiColors.Primary
+                                if (p.isSale) "Ưu đãi Urii • Đang giảm giá sốc" else "Ưu đãi thành viên • Tích Xu 1xu = 1₫",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
                             )
-                            if (p.isSale && (p.originalPrice ?: 0L) > displayPrice) {
-                                Text(
-                                    CurrencyFormatter.formatVnd(p.originalPrice!!),
-                                    style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
-                                    color = UriiColors.OnSurfaceVariant
+                        }
+                        Text(
+                            if (availableStock > 0) "Sẵn hàng" else "Hết hàng",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFFFFF0C2)
+                        )
+                    }
+
+                    // Price + Rating + Like card
+                    Surface(color = UriiColors.SurfaceCard, modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(UriiSpacing.PageMargin),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        CurrencyFormatter.formatVnd(displayPrice),
+                                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = UriiColors.Primary
+                                    )
+                                    if (p.isSale && (p.originalPrice ?: 0L) > displayPrice) {
+                                        Text(
+                                            CurrencyFormatter.formatVnd(p.originalPrice!!),
+                                            style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
+                                            color = UriiColors.OnSurfaceVariant
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { viewModel.toggleLike(onNeedAuth) }) {
+                                    Icon(
+                                        imageVector = if (state.isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                        contentDescription = "Yêu thích",
+                                        tint = if (state.isLiked) UriiColors.Secondary else UriiColors.OnSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Text(p.name, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Icon(Icons.Filled.Star, null, tint = Color(0xFFE6A100), modifier = Modifier.size(16.dp))
+                                    Text("${"%.1f".format(p.rating)} (${p.reviewCount} đánh giá)", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                }
+                                UriiStatusBadge(
+                                    text = if (availableStock > 0) "Còn $availableStock" else "Hết hàng",
+                                    containerColor = if (availableStock > 0) UriiColors.SuccessContainer else UriiColors.ErrorContainer,
+                                    contentColor = if (availableStock > 0) UriiColors.OnSuccessContainer else UriiColors.OnErrorContainer
                                 )
                             }
-                        }
 
-                        Text(p.name, style = MaterialTheme.typography.titleLarge, color = UriiColors.OnSurface)
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Icon(Icons.Filled.Star, null, tint = Color(0xFFE6A100), modifier = Modifier.size(16.dp))
-                                Text("${"%.1f".format(p.rating)} (${p.reviewCount} đánh giá)", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                            // Mini perk rows like Shopee
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = UriiColors.HeroCream,
+                                border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Filled.LocalShipping, null, tint = UriiColors.Primary, modifier = Modifier.size(16.dp))
+                                        Text("Giao toàn quốc • Đóng gói chống va đập kỹ", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurface)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Filled.Verified, null, tint = UriiColors.Primary, modifier = Modifier.size(16.dp))
+                                        Text("Cam kết chính hãng Urii Handmade • Hỗ trợ đổi trả 7 ngày", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurface)
+                                    }
+                                }
                             }
-                            UriiStatusBadge(
-                                text = if (availableStock > 0) "Còn $availableStock" else "Hết hàng",
-                                containerColor = if (availableStock > 0) UriiColors.SuccessContainer else UriiColors.ErrorContainer,
-                                contentColor = if (availableStock > 0) UriiColors.OnSuccessContainer else UriiColors.OnErrorContainer
-                            )
                         }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Column(
+                        modifier = Modifier.padding(horizontal = UriiSpacing.PageMargin, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
 
                         if (p.variants.isNotEmpty()) {
                             Text("Phân loại", style = MaterialTheme.typography.titleMedium)
@@ -783,36 +1122,139 @@ fun ProductDetailScreen(
                                 }
                             }
                         }
+
+                        // Similar products (web parity)
+                        if (state.similarProducts.isNotEmpty()) {
+                            HorizontalDivider(color = UriiColors.OutlineVariant)
+                            Text(
+                                "Sản phẩm tương tự",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = UriiColors.PrimaryDark
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(bottom = 8.dp)
+                            ) {
+                                items(state.similarProducts, key = { it.effectiveId }) { sim ->
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = UriiColors.SurfaceCard,
+                                        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                                        modifier = Modifier
+                                            .width(142.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .clickable { onOpenProduct(sim.effectiveId) }
+                                    ) {
+                                        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            AsyncImage(
+                                                model = ImageUrlResolver.resolve(sim.image),
+                                                contentDescription = sim.name,
+                                                contentScale = ContentScale.Crop,
+                                                error = painterResource(R.drawable.urii_logo_mark),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .aspectRatio(1f)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(UriiColors.HeroCream)
+                                            )
+                                            Text(
+                                                sim.name,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = UriiColors.OnSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                CurrencyFormatter.formatVnd(sim.displayPrice),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                                color = UriiColors.Primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                // Sticky action bar
-                Surface(color = UriiColors.SurfaceCard, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                // Shopee-style sticky bottom bar: Chatbot icon | Add-to-cart icon | Buy Now button
+                Surface(color = UriiColors.SurfaceCard, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.padding(UriiSpacing.PageMargin),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        UriiPrimaryButton(
-                            text = if (availableStock > 0) "Thêm vào giỏ" else "Tạm hết hàng",
-                            enabled = availableStock > 0,
-                            loading = state.adding,
-                            onClick = {
-                                viewModel.addToCart(
-                                    if (p.variants.isNotEmpty()) selectedVariantIdx else null,
-                                    quantity,
-                                    onNeedAuth
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = UriiColors.PrimaryContainer,
-                            modifier = Modifier.height(48.dp).clickable(onClick = onOpenCart)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onOpenChat)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
-                                Text("Xem giỏ", style = MaterialTheme.typography.labelLarge, color = UriiColors.Primary)
+                            Icon(Icons.Filled.SupportAgent, "Chat Urii", tint = UriiColors.PrimaryDark, modifier = Modifier.size(22.dp))
+                            Text("Chat", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = UriiColors.OnSurfaceVariant)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(28.dp)
+                                .background(UriiColors.OutlineVariant)
+                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = availableStock > 0 && !state.adding) {
+                                    viewModel.addToCart(
+                                        if (p.variants.isNotEmpty()) selectedVariantIdx else null,
+                                        quantity,
+                                        onNeedAuth
+                                    )
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.AddShoppingCart,
+                                "Thêm vào giỏ",
+                                tint = if (availableStock > 0) UriiColors.Primary else UriiColors.OnSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text("Thêm giỏ", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = UriiColors.OnSurfaceVariant)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (availableStock > 0) UriiGradients.BrandRed
+                                    else androidx.compose.ui.graphics.SolidColor(UriiColors.OutlineVariant)
+                                )
+                                .clickable(enabled = availableStock > 0 && !state.adding) {
+                                    viewModel.addToCart(
+                                        if (p.variants.isNotEmpty()) selectedVariantIdx else null,
+                                        quantity,
+                                        onNeedAuth,
+                                        onSuccess = onBuyNowToCheckout
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    if (state.adding) "Đang xử lý..." else if (availableStock > 0) "Mua ngay" else "Tạm hết hàng",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = Color.White
+                                )
+                                if (availableStock > 0 && !state.adding) {
+                                    Text(
+                                        CurrencyFormatter.formatVnd(displayPrice * quantity),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                        color = Color(0xFFFFF0C2)
+                                    )
+                                }
                             }
                         }
                     }

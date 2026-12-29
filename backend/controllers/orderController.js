@@ -476,9 +476,12 @@ exports.getMyOrderBySlug = async (req, res) => {
   }
 
   try {
+    const rawSlug = decodeURIComponent(String(req.params.slug || '').trim());
+    const lookupOr = [{ id: rawSlug }, { slug: rawSlug }];
+    if (mongoose.isValidObjectId(rawSlug)) lookupOr.push({ _id: rawSlug });
     const order = await Order.findOne({
       userId,
-      id: req.params.slug
+      $or: lookupOr
     }).lean();
     if (!order) {
       res.status(404).json({ message: 'Không tìm thấy đơn hàng.' });

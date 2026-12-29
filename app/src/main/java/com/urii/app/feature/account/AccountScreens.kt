@@ -64,9 +64,11 @@ import android.content.Intent
 import androidx.core.net.toUri
 import com.urii.app.core.datastore.UriiSettingsStore
 import com.urii.app.core.designsystem.UriiConfirmWarningDialog
+import com.urii.app.core.designsystem.UriiStrings
 import com.urii.app.core.designsystem.UriiZoomableImageDialog
 import com.urii.app.data.VoucherDto
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -163,6 +165,7 @@ fun AccountHubScreen(
     onOpenSavedBlogs: () -> Unit,
     onOpenSupport: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenPolicies: () -> Unit = {},
     onOpenPixelStudio: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onLogout: () -> Unit,
@@ -267,7 +270,7 @@ fun AccountHubScreen(
                 }
             }
 
-            // Prominent Xu Urii Card right above "Đơn hàng của tôi"
+            // Prominent Xu Urii Card right above "Đơn hàng của tôi" (with behind-layer sticker scene!)
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = UriiColors.Cream,
@@ -275,48 +278,56 @@ fun AccountHubScreen(
                 border = BorderStroke(1.4.dp, UriiColors.Primary.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth().clickable { showCheckIn = true }
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = UriiColors.SurfaceCard,
-                        modifier = Modifier.size(44.dp)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Image(
+                        painter = painterResource(R.drawable.sticker_scene_craft),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize().graphicsLayer(alpha = 0.2f)
+                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(28.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = UriiColors.SurfaceCard,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(28.dp))
+                            }
                         }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            "${rewards.coins} Xu Urii",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = UriiColors.PrimaryDark
-                        )
-                        Text(
-                            "1 xu = 1₫",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = UriiColors.OnSurfaceVariant
-                        )
-                        Text(
-                            "Chuỗi điểm danh ${rewards.streak} ngày",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = UriiColors.OnSurfaceVariant
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (rewards.checkedInToday) UriiColors.SuccessContainer else UriiColors.Primary,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { showCheckIn = true }
-                    ) {
-                        Text(
-                            if (rewards.checkedInToday) "Đã điểm danh" else "Điểm danh",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (rewards.checkedInToday) UriiColors.OnSuccessContainer else UriiColors.OnPrimary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "${rewards.coins} ${UriiStrings.t("Xu Urii", "Urii Coins")}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = UriiColors.PrimaryDark
+                            )
+                            Text(
+                                UriiStrings.t("1 xu = 1₫", "1 coin = 1₫"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
+                            Text(
+                                UriiStrings.t("Chuỗi điểm danh ${rewards.streak} ngày", "${rewards.streak}-day check-in streak"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (rewards.checkedInToday) UriiColors.SuccessContainer else UriiColors.Primary,
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { showCheckIn = true }
+                        ) {
+                            Text(
+                                if (rewards.checkedInToday) UriiStrings.t("Đã điểm danh", "Checked in") else UriiStrings.t("Điểm danh", "Check in"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (rewards.checkedInToday) UriiColors.OnSuccessContainer else UriiColors.OnPrimary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -325,29 +336,29 @@ fun AccountHubScreen(
                 iconBg = UriiColors.SoftProductsTile,
                 iconTint = UriiColors.Primary,
                 items = listOf(
-                    Triple("Đơn hàng của tôi", Icons.AutoMirrored.Filled.ReceiptLong, onOpenOrders),
-                    Triple("Hồ sơ cá nhân", Icons.Filled.Person, onOpenProfile),
-                    Triple("Sổ địa chỉ", Icons.Filled.LocationOn, onOpenAddressBook),
-                    Triple("Voucher của tôi", Icons.Filled.ConfirmationNumber, onOpenVouchers),
-                    Triple("Thông báo", Icons.Filled.Notifications, onOpenNotifications)
+                    Triple(UriiStrings.t("Đơn hàng của tôi", "My Orders"), Icons.AutoMirrored.Filled.ReceiptLong, onOpenOrders),
+                    Triple(UriiStrings.t("Hồ sơ cá nhân", "Profile"), Icons.Filled.Person, onOpenProfile),
+                    Triple(UriiStrings.t("Sổ địa chỉ", "Address Book"), Icons.Filled.LocationOn, onOpenAddressBook),
+                    Triple(UriiStrings.t("Voucher của tôi", "My Vouchers"), Icons.Filled.ConfirmationNumber, onOpenVouchers),
+                    Triple(UriiStrings.t("Thông báo", "Notifications"), Icons.Filled.Notifications, onOpenNotifications)
                 )
             )
             MenuCard(
                 iconBg = UriiColors.SoftMapsTile,
                 iconTint = UriiColors.Warning,
                 items = listOf(
-                    Triple("Sản phẩm yêu thích", Icons.Filled.Favorite, onOpenFavorites),
-                    Triple("Map đã lưu", Icons.Filled.Bookmark, onOpenSavedMaps),
-                    Triple("Lịch sử đặt theo yêu cầu", Icons.Filled.AutoAwesome, onOpenCustomOrders),
-                    Triple("Đánh giá của tôi", Icons.Filled.RateReview, onOpenReviews)
+                    Triple(UriiStrings.t("Sản phẩm yêu thích", "Wishlist"), Icons.Filled.Favorite, onOpenFavorites),
+                    Triple(UriiStrings.t("Map đã lưu", "Saved Maps"), Icons.Filled.Bookmark, onOpenSavedMaps),
+                    Triple(UriiStrings.t("Lịch sử đặt theo yêu cầu", "Custom Orders"), Icons.Filled.AutoAwesome, onOpenCustomOrders),
+                    Triple(UriiStrings.t("Đánh giá của tôi", "My Reviews"), Icons.Filled.RateReview, onOpenReviews)
                 )
             )
             MenuCard(
                 iconBg = UriiColors.SoftOrderTile,
                 iconTint = UriiColors.PrimaryDark,
                 items = listOf(
-                    Triple("Blog của tôi", Icons.AutoMirrored.Filled.MenuBook, onOpenMyBlogs),
-                    Triple("Bài viết đã lưu", Icons.Filled.Bookmark, onOpenSavedBlogs),
+                    Triple(UriiStrings.t("Blog của tôi", "My Blogs"), Icons.AutoMirrored.Filled.MenuBook, onOpenMyBlogs),
+                    Triple(UriiStrings.t("Bài viết đã lưu", "Saved Posts"), Icons.Filled.Bookmark, onOpenSavedBlogs),
                     Triple("Urii Game", Icons.Filled.VideogameAsset, onOpenPixelStudio)
                 )
             )
@@ -355,9 +366,10 @@ fun AccountHubScreen(
                 iconBg = UriiColors.Cream,
                 iconTint = UriiColors.OnSurface,
                 items = listOf(
-                    Triple("Trung tâm hỗ trợ & Chat AI", Icons.Filled.Forum, onOpenSupport),
-                    Triple("Giới thiệu & Chính sách", Icons.Filled.Info, onOpenAbout),
-                    Triple("Cài đặt", Icons.Filled.Settings, onOpenSettings)
+                    Triple(UriiStrings.t("Trung tâm hỗ trợ & Chat AI", "Support & AI Chat"), Icons.Filled.Forum, onOpenSupport),
+                    Triple(UriiStrings.t("Giới thiệu về Urii", "About Urii"), Icons.Filled.Info, onOpenAbout),
+                    Triple(UriiStrings.t("Chính sách & Điều khoản", "Policies & Terms"), Icons.Filled.VerifiedUser, onOpenPolicies),
+                    Triple(UriiStrings.t("Cài đặt", "Settings"), Icons.Filled.Settings, onOpenSettings)
                 )
             )
 
@@ -799,7 +811,9 @@ fun ProfileEditScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewM
     var gender by remember(user?.id) { mutableStateOf("other") }
     var bio by remember(user?.id) { mutableStateOf(viewModel.settingsStore.bioFor(user?.id)) }
     var coverUrl by remember(user?.id) { mutableStateOf(viewModel.settingsStore.coverUrlFor(user?.id)) }
+    var initialCoverUrl by remember(user?.id) { mutableStateOf(viewModel.settingsStore.coverUrlFor(user?.id)) }
     var avatarUrl by remember(user?.id) { mutableStateOf(user?.avatar.orEmpty()) }
+    var initialAvatarUrl by remember(user?.id) { mutableStateOf(user?.avatar.orEmpty()) }
     var uploadingAvatar by remember { mutableStateOf(false) }
     var uploadingCover by remember { mutableStateOf(false) }
     var submitted by remember { mutableStateOf(false) }
@@ -817,8 +831,8 @@ fun ProfileEditScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewM
         if (!rp.address.isNullOrBlank()) address = rp.address
         if (!rp.interests.isNullOrBlank()) interests = rp.interests
         if (!rp.gender.isNullOrBlank()) gender = normalizeGenderToApi(rp.gender)
-        if (!rp.avatar.isNullOrBlank()) avatarUrl = rp.avatar
-        if (!rp.cover.isNullOrBlank()) coverUrl = rp.cover
+        if (!rp.avatar.isNullOrBlank()) { avatarUrl = rp.avatar; initialAvatarUrl = rp.avatar }
+        if (!rp.cover.isNullOrBlank()) { coverUrl = rp.cover; initialCoverUrl = rp.cover }
         if (!rp.bio.isNullOrBlank()) bio = rp.bio
     }
 
@@ -1087,12 +1101,14 @@ fun ProfileEditScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewM
                     return@UriiPrimaryButton
                 }
                 viewModel.settingsStore.setBioFor(user?.id, bio)
+                val changedAvatar = avatarUrl.takeIf { it.isNotBlank() && it != initialAvatarUrl }
+                val changedCover = coverUrl.takeIf { it != initialCoverUrl }
                 viewModel.updateProfile(
                     name, phone, birth, address, interests,
                     normalizeGenderToApi(gender),
-                    avatarUrl.ifBlank { null },
+                    changedAvatar,
                     bio = bio,
-                    cover = coverUrl.ifBlank { null }
+                    cover = changedCover
                 )
             }, loading = state.loading)
 
@@ -1328,27 +1344,17 @@ fun VouchersScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMode
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        UriiTopBar("Voucher của tôi", onBack = onBack)
+        UriiTopBar(UriiStrings.t("Voucher của tôi", "My Vouchers"), onBack = onBack)
         if (state.loading) UriiLoadingView()
-        else LazyColumn(contentPadding = PaddingValues(UriiSpacing.PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val unclaimed = state.availableVouchers.unclaimedVouchers.ifEmpty { state.availableVouchers.vouchers }
-            if (unclaimed.isNotEmpty()) {
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Voucher có thể nhận", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface)
-                        TextButton(onClick = viewModel::claimAllVouchers) { Text("Nhận tất cả", color = UriiColors.Primary, fontWeight = FontWeight.Bold) }
-                    }
-                }
-                items(unclaimed, key = { "u_${it.id}" }) { v ->
-                    VoucherTicketCard(
-                        voucher = v,
-                        actionLabel = "Lưu",
-                        onActionClick = { viewModel.claimVoucher(v.id) },
-                        onClick = { inspecting = Triple(v, false, "Lưu voucher ngay") }
-                    )
-                }
+        else LazyColumn(contentPadding = PaddingValues(UriiSpacing.PageMargin), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // 1. User's claimed voucher wallet ALWAYS on TOP
+            item {
+                Text(
+                    UriiStrings.t("Kho voucher của bạn (${state.myVouchers.size})", "Your voucher wallet (${state.myVouchers.size})"),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
-            item { Text("Kho voucher của bạn (${state.myVouchers.size})", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface) }
             if (state.myVouchers.isEmpty()) item { UriiEmptyView("Bạn chưa lưu voucher nào.") }
             itemsIndexed(state.myVouchers, key = { idx, it -> "m_${idx}_${it.id.orEmpty()}_${it.voucherId}_${it.code}" }) { _, uv ->
                 val v = uv.asVoucher
@@ -1356,8 +1362,33 @@ fun VouchersScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMode
                     voucher = v,
                     badgeLabel = if (uv.isUsed) "Đã dùng" else "Sẵn sàng",
                     isUsed = uv.isUsed,
+                    isClaimed = true,
                     onClick = { inspecting = Triple(v, uv.isUsed, null) }
                 )
+            }
+
+            // 2. Unclaimed vouchers BELOW with distinct warm amber color
+            val unclaimed = state.availableVouchers.unclaimedVouchers.ifEmpty { state.availableVouchers.vouchers }
+            if (unclaimed.isNotEmpty()) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            UriiStrings.t("Voucher chưa nhận (${unclaimed.size})", "Unclaimed vouchers (${unclaimed.size})"),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFFB55C00)
+                        )
+                        TextButton(onClick = viewModel::claimAllVouchers) { Text("Nhận tất cả", color = Color(0xFFC96F00), fontWeight = FontWeight.Bold) }
+                    }
+                }
+                items(unclaimed, key = { "u_${it.id}" }) { v ->
+                    VoucherTicketCard(
+                        voucher = v,
+                        isClaimed = false,
+                        actionLabel = "Lưu",
+                        onActionClick = { viewModel.claimVoucher(v.id) },
+                        onClick = { inspecting = Triple(v, false, "Lưu voucher ngay") }
+                    )
+                }
             }
         }
     }
@@ -1388,6 +1419,8 @@ fun MyReviewsScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMod
                             AsyncImage(
                                 model = ImageUrlResolver.resolve(e.productImage),
                                 contentDescription = e.productName,
+                                error = painterResource(R.drawable.urii_logo_mark),
+                                placeholder = painterResource(R.drawable.urii_logo_mark),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(UriiColors.SurfaceCard)
                             )
@@ -1418,13 +1451,15 @@ fun MyReviewsScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMod
                 ) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                         AsyncImage(
-                            model = ImageUrlResolver.resolve(r.productImage),
-                            contentDescription = r.productName,
+                            model = ImageUrlResolver.resolve(r.resolvedProductImage),
+                            contentDescription = r.resolvedProductName,
+                            error = painterResource(R.drawable.urii_logo_mark),
+                            placeholder = painterResource(R.drawable.urii_logo_mark),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(UriiColors.HeroCream)
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(r.productName ?: r.productId, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(r.resolvedProductName, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("★".repeat(r.rating.coerceIn(1, 5)), color = Color(0xFFE6A100))
                                 r.createdAt?.take(10)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant) }
@@ -1447,15 +1482,17 @@ fun MyReviewsScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMod
             containerColor = UriiColors.SurfaceCard,
             shape = RoundedCornerShape(22.dp),
             title = {
-                Text(r.productName ?: r.productId, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                Text(r.resolvedProductName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
             },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (!r.productImage.isNullOrBlank()) {
+                        if (!r.resolvedProductImage.isNullOrBlank()) {
                             AsyncImage(
-                                model = ImageUrlResolver.resolve(r.productImage),
-                                contentDescription = r.productName,
+                                model = ImageUrlResolver.resolve(r.resolvedProductImage),
+                                contentDescription = r.resolvedProductName,
+                                error = painterResource(R.drawable.urii_logo_mark),
+                                placeholder = painterResource(R.drawable.urii_logo_mark),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))
                             )
@@ -1673,7 +1710,7 @@ fun NotificationsScreen(
 }
 
 @Composable
-fun AboutPoliciesScreen(
+fun AboutScreen(
     onBack: () -> Unit,
     onOpenSupport: () -> Unit = {}
 ) {
@@ -1683,27 +1720,67 @@ fun AboutPoliciesScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        UriiTopBar("Giới thiệu & Chính sách", onBack = onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(
-                painter = painterResource(R.drawable.urii_logo_brand),
-                contentDescription = "Urii",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .widthIn(max = 200.dp)
-                    .fillMaxWidth()
-                    .height(110.dp)
-                    .align(Alignment.CenterHorizontally)
-            )
-            Text("Urii — Ủi cả thế giới", style = MaterialTheme.typography.headlineMedium, color = UriiColors.Primary)
-            Text(
-                "Nơi khơi nguồn đam mê sáng tạo Pixel Art với những hạt ủi nhiệt Perler Beads chất lượng nhất. " +
-                    "Urii cung cấp hạt nhựa ủi, bộ kit DIY, thư viện map mẫu, công cụ chuyển ảnh thành bảng màu hạt và dịch vụ đặt theo yêu cầu.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+        UriiTopBar(UriiStrings.t("Giới thiệu về Urii", "About Urii"), onBack = onBack)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Hero with behind-layer interactive sticker scene
+            Surface(shape = RoundedCornerShape(22.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().background(UriiGradients.WarmCream)) {
+                    Image(
+                        painter = painterResource(R.drawable.sticker_scene_friends),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize().graphicsLayer(alpha = 0.22f)
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.urii_logo_brand),
+                            contentDescription = "Urii",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.widthIn(max = 170.dp).height(88.dp)
+                        )
+                        Text("Urii — Ủi cả thế giới", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.Primary)
+                        Text(
+                            "Nơi những hạt nhựa nhỏ bé kết nối đam mê và sáng tạo. Chúng tôi không chỉ bán sản phẩm — chúng tôi truyền cảm hứng thủ công đến hơn 500+ khách hàng yêu nghệ thuật Pixel Art.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = UriiColors.OnSurface,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            }
 
-            // Official contact & channels from Web Footer
+            // Ý nghĩa tên gọi (from web about.html)
+            AboutInfoCard("Ý nghĩa tên gọi \"Urii\"") {
+                AboutBulletBlock("“Ủi”", "Bắt nguồn từ công đoạn “ủi” quan trọng để hoàn thiện tác phẩm hạt nhựa, cách điệu thành “Urii” như một nụ cười vui vẻ và gần gũi.")
+                AboutBulletBlock("“Uri” — Chúng ta (우리)", "Trong tiếng Hàn, “Uri” nghĩa là “chúng ta” — thể hiện tinh thần kết nối cộng đồng, cùng sáng tạo và sẻ chia niềm vui thủ công.")
+                AboutBulletBlock("Kiên nhẫn & Sáng tạo", "Mỗi hạt nhựa chỉ trở thành tác phẩm hoàn chỉnh khi được tỉ mỉ xếp và ủi đều tay — lan tỏa sự kiên nhẫn và sáng tạo.")
+            }
+
+            // Câu chuyện Urii (from web about.html)
+            AboutInfoCard("Câu chuyện của Urii") {
+                Text(
+                    "Urii bắt đầu từ tình yêu giản dị với những hạt nhựa ủi Perler Beads nhỏ bé. Từ một cửa hàng thủ công nhỏ, Urii phát triển thành không gian cộng đồng nơi mọi người có thể mua nguyên liệu chất lượng, tạo sơ đồ từ ảnh yêu thích, đặt làm quà tặng theo yêu cầu và chia sẻ tác phẩm mỗi ngày.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = UriiColors.OnSurface
+                )
+            }
+
+            // Giá trị & Cam kết (from web about.html)
+            AboutInfoCard("Giá trị cốt lõi & Cam kết") {
+                AboutBulletBlock("Tận tâm & Chất lượng", "Hạt nhựa an toàn, bền màu, chuẩn kích thước 2.6mm / 5mm / 10mm được tuyển chọn kỹ.")
+                AboutBulletBlock("Sáng tạo & Cộng đồng", "Xây dựng không gian kết nối, học hỏi, chia sẻ map mẫu và kinh nghiệm handmade.")
+                AboutBulletBlock("Giao hàng cẩn thận", "Đóng gói chống va đập kỹ càng, chuẩn bị chỉn chu trước khi gửi đến bạn.")
+                AboutBulletBlock("Bền vững & Hỗ trợ", "Đội ngũ tư vấn tận tình, chính sách đổi trả minh bạch và khuyến khích tái sử dụng.")
+            }
+
+            // Kênh liên hệ chính thức
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = UriiColors.HeroCream,
@@ -1713,7 +1790,7 @@ fun AboutPoliciesScreen(
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Thông tin liên hệ & Kênh chính thức", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
                     AboutLinkRow(Icons.Filled.Storefront, "669 Đỗ Mười, KP3, Thủ Đức, TP. Hồ Chí Minh") {}
-                    AboutLinkRow(Icons.Filled.Call, "Hotline: 0123 456 789") { openExternal("tel:0123456789") }
+                    AboutLinkRow(Icons.Filled.Call, "Hotline: 0123 456 789 (8:00 - 21:00)") { openExternal("tel:0123456789") }
                     AboutLinkRow(Icons.Filled.Email, "uriiuicathegioi@gmail.com") { openExternal("mailto:uriiuicathegioi@gmail.com") }
                     HorizontalDivider(color = UriiColors.OutlineVariant.copy(alpha = 0.7f))
                     AboutLinkRow(Icons.Filled.Language, "Facebook: Urii - Ủi cả thế giới") { openExternal("https://www.facebook.com/UriiUicathegioi") }
@@ -1722,34 +1799,111 @@ fun AboutPoliciesScreen(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = UriiColors.SurfaceCard,
-                border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Chính sách bảo mật & Quyền riêng tư", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+            UriiPrimaryButton("Mở Trung tâm hỗ trợ & Chat AI", onClick = onOpenSupport)
+        }
+    }
+}
+
+@Composable
+fun PoliciesScreen(
+    onBack: () -> Unit,
+    onOpenSupport: () -> Unit = {}
+) {
+    var activeTab by remember { mutableStateOf("return") }
+    val tabs = listOf(
+        "return" to "Đổi trả",
+        "shipping" to "Vận chuyển",
+        "privacy" to "Bảo mật",
+        "terms" to "Điều khoản",
+        "community" to "Cộng đồng",
+        "faq" to "FAQ"
+    )
+
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        UriiTopBar(UriiStrings.t("Chính sách & Điều khoản", "Policies & Terms"), onBack = onBack)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = UriiSpacing.PageMargin, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(tabs) { (id, label) ->
+                val sel = activeTab == id
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (sel) UriiColors.Primary else UriiColors.SurfaceCard,
+                    border = if (sel) null else BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { activeTab = id }
+                ) {
                     Text(
-                        "• Mọi thông tin tài khoản, đơn hàng và lịch sử tương tác được bảo mật qua HTTPS/JWT.\n" +
-                            "• Yêu cầu xóa tài khoản/dữ liệu cá nhân: gửi email tới uriiuicathegioi@gmail.com (xử lý trong 7 ngày làm việc).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = UriiColors.OnSurfaceVariant
-                    )
-                    HorizontalDivider(color = UriiColors.OutlineVariant.copy(alpha = 0.7f))
-                    Text("Điều khoản & Chính sách vận chuyển / đổi trả", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
-                    Text(
-                        "• Miễn phí vận chuyển cho đơn hàng từ 200.000₫ (phí chuẩn 30.000₫).\n" +
-                            "• Hỗ trợ hủy đơn khi đang chờ xác nhận/lấy hàng.\n" +
-                            "• Hỗ trợ trả hàng hoàn tiền khi đơn đã giao thành công kèm ảnh/video minh chứng.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = UriiColors.OnSurfaceVariant
+                        label,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = if (sel) Color.White else UriiColors.OnSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
             }
-
-            UriiPrimaryButton("Mở Trung tâm hỗ trợ & Chat AI", onClick = onOpenSupport)
         }
+
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (activeTab) {
+                "return" -> AboutInfoCard("Chính sách đổi trả & hoàn tiền") {
+                    AboutBulletBlock("Thời gian hỗ trợ", "Hỗ trợ đổi/trả hoặc hoàn tiền trong vòng 7 ngày kể từ khi đơn hàng được giao thành công.")
+                    AboutBulletBlock("Điều kiện đổi trả", "Sản phẩm lỗi do nhà sản xuất, giao nhầm mẫu/màu hoặc hư hại trong quá trình vận chuyển (kèm ảnh/video mở hộp).")
+                    AboutBulletBlock("Hủy đơn hàng", "Bạn có thể chủ động hủy đơn khi đơn còn ở trạng thái Chờ xác nhận hoặc Chờ lấy hàng.")
+                }
+                "shipping" -> AboutInfoCard("Chính sách vận chuyển & thanh toán") {
+                    AboutBulletBlock("Phí vận chuyển", "Phí giao hàng tiêu chuẩn 30.000₫ toàn quốc. Miễn phí vận chuyển cho đơn từ 200.000₫.")
+                    AboutBulletBlock("Thời gian giao hàng", "Nội thành TP.HCM: 1–2 ngày làm việc. Các tỉnh thành khác: 3–5 ngày làm việc.")
+                    AboutBulletBlock("Phương thức thanh toán", "Hỗ trợ thanh toán khi nhận hàng (COD) và chuyển khoản tự động qua mã VietQR.")
+                }
+                "privacy" -> AboutInfoCard("Chính sách bảo mật & quyền riêng tư") {
+                    AboutBulletBlock("Bảo mật dữ liệu", "Thông tin tài khoản, đơn hàng và địa chỉ được mã hóa truyền tải qua HTTPS và xác thực JWT an toàn.")
+                    AboutBulletBlock("Quyền của bạn", "Bạn có quyền xem, chỉnh sửa, xuất hoặc yêu cầu xóa vĩnh viễn tài khoản/dữ liệu cá nhân.")
+                    AboutBulletBlock("Liên hệ bảo mật", "Gửi yêu cầu tới uriiuicathegioi@gmail.com (xử lý tối đa trong 7 ngày làm việc).")
+                }
+                "terms" -> AboutInfoCard("Điều khoản sử dụng (Hiệu lực 01/01/2024)") {
+                    AboutBulletBlock("Tài khoản người dùng", "Bạn chịu trách nhiệm bảo mật mật khẩu và cung cấp thông tin liên hệ chính xác khi đặt hàng.")
+                    AboutBulletBlock("Đặt hàng & giá bán", "Giá sản phẩm được hiển thị rõ ràng tại thời điểm đặt; Urii có quyền từ chối đơn gian lận.")
+                    AboutBulletBlock("Sở hữu trí tuệ", "Logo, hình ảnh mascot, map mẫu và nội dung trên ứng dụng thuộc bản quyền của Urii Shopping.")
+                }
+                "community" -> AboutInfoCard("Tiêu chuẩn cộng đồng & quy chuẩn ứng xử") {
+                    AboutBulletBlock("1. Văn minh & Tôn trọng", "Sử dụng ngôn từ hòa nhã, không công kích, quấy rối hay sử dụng từ ngữ nhạy cảm.")
+                    AboutBulletBlock("2. Tôn trọng tác quyền", "Không mạo danh tác phẩm DIY của người khác; ghi nguồn rõ ràng khi chia sẻ mẫu sưu tầm.")
+                    AboutBulletBlock("3. An toàn nhiệt điện", "Chia sẻ kinh nghiệm ủi hạt an toàn, đặc biệt nhắc trẻ nhỏ có người lớn giám sát khi dùng bàn ủi.")
+                }
+                else -> AboutInfoCard("Câu hỏi thường gặp (FAQ)") {
+                    AboutBulletBlock("Hạt nhựa ủi Urii có an toàn không?", "Có. Hạt nhựa chuẩn EVA/ABS bền màu, không mùi hắc, phù hợp cho cả người mới bắt đầu.")
+                    AboutBulletBlock("Xu Urii dùng để làm gì?", "Quy ước 1 xu = 1₫, tích lũy qua điểm danh hằng ngày và mini-game Urii Game.")
+                    AboutBulletBlock("Tôi có thể đặt làm mẫu theo ảnh riêng?", "Có! Vào mục Đặt làm theo yêu cầu, chọn kích thước, hãng hạt và tải ảnh mẫu để Urii báo giá.")
+                }
+            }
+            UriiPrimaryButton("Liên hệ Trung tâm hỗ trợ & Chat AI", onClick = onOpenSupport)
+        }
+    }
+}
+
+@Composable
+private fun AboutInfoCard(title: String, content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = UriiColors.SurfaceCard,
+        border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun AboutBulletBlock(title: String, body: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("• $title", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = UriiColors.Primary)
+        Text(body, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
     }
 }
 

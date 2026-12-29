@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,9 +19,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,9 +48,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,9 +63,11 @@ import coil3.compose.AsyncImage
 import com.urii.app.core.common.ApiResult
 import com.urii.app.core.common.CurrencyFormatter
 import com.urii.app.core.datastore.SessionStore
+import com.urii.app.core.designsystem.UriiCheckerboardStrip
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiEmptyView
 import com.urii.app.core.designsystem.UriiErrorView
+import com.urii.app.core.designsystem.UriiGradients
 import com.urii.app.core.designsystem.UriiLoadingView
 import com.urii.app.core.designsystem.UriiMonoStyle
 import com.urii.app.core.designsystem.UriiSpacing
@@ -140,6 +161,22 @@ class CustomOrderViewModel @Inject constructor(
     fun consumeToast() = _state.update { it.copy(toast = null) }
 }
 
+private val BEAD_TYPE_OPTIONS: List<String> = listOf(
+    "2.6mm (Mini) — MARD",
+    "2.6mm (Mini) — Artkal",
+    "2.6mm (Mini) — Perler",
+    "2.6mm (Mini) — Hama",
+    "5mm (Midi) — Perler",
+    "5mm (Midi) — Artkal",
+    "5mm (Midi) — Hama",
+    "5mm (Midi) — MARD",
+    "10mm (Maxi) — Hama",
+    "10mm (Maxi) — Perler",
+    "10mm (Maxi) — Artkal",
+    "10mm (Maxi) — MARD",
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomOrderFormScreen(
     onBack: () -> Unit,
@@ -159,11 +196,13 @@ fun CustomOrderFormScreen(
     var widthValue by remember { mutableStateOf("20") }
     var heightValue by remember { mutableStateOf("20") }
     var sizeUnit by remember { mutableStateOf("cm") }
-    var beadType by remember { mutableStateOf("Midi 5mm") }
+    var beadType by remember { mutableStateOf("5mm (Midi) — Perler") }
+    var beadDropdownExpanded by remember { mutableStateOf(false) }
     var description by remember { mutableStateOf("") }
     var imageUrl by remember { mutableStateOf("") }
     var uploading by remember { mutableStateOf(false) }
     var submitted by remember { mutableStateOf(false) }
+    var showIntroDialog by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -180,105 +219,264 @@ fun CustomOrderFormScreen(
 
     LaunchedEffect(state.toast) { state.toast?.let { onShowMessage(it); viewModel.consumeToast() } }
 
+    if (showIntroDialog) {
+        AlertDialog(
+            onDismissRequest = { showIntroDialog = false },
+            containerColor = UriiColors.SurfaceCard,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Filled.AutoAwesome, null, tint = UriiColors.Primary)
+                    Text("Đặt làm theo yêu cầu là gì?", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Bạn có ý tưởng riêng, ảnh thú cưng, idol hay logo thương hiệu? Đội ngũ handmade Urii sẽ thiết kế sơ đồ hạt và gia công thành phẩm tỉ mỉ cho riêng bạn.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = UriiColors.OnSurface
+                    )
+                    CustomOrderIntroStep("1", "Gửi yêu cầu & ảnh mẫu", "Điền tên mẫu, kích thước (cm/mm/ô), chọn loại hạt 2.6mm/5mm/10mm và hãng hạt.")
+                    CustomOrderIntroStep("2", "Urii tư vấn & báo giá", "Urii kiểm tra độ chi tiết, dựng map màu và gửi báo giá chi tiết qua lịch sử đơn.")
+                    CustomOrderIntroStep("3", "Xác nhận & giao hàng", "Sau khi bạn đồng ý báo giá, Urii xếp hạt, ủi phẳng, đóng gói chống sốc và giao tận nơi.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showIntroDialog = false }) {
+                    Text("Đã hiểu", color = UriiColors.Primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar(
             title = "Đặt làm theo yêu cầu",
             onBack = onBack,
-            actions = { TextButton(onClick = onOpenHistory) { Text("Lịch sử", color = UriiColors.Primary) } }
+            actions = {
+                IconButton(onClick = { showIntroDialog = true }) {
+                    Icon(Icons.Filled.Info, "Hướng dẫn", tint = UriiColors.Primary)
+                }
+                TextButton(onClick = onOpenHistory) { Text("Lịch sử", color = UriiColors.Primary) }
+            }
         )
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            state.error?.let { UriiBannerNotice(it, NoticeTone.ERROR) }
-            UriiFormField(
-                fullName, { fullName = it }, "Họ tên *", "Nguyễn Minh Anh",
-                errorText = if (submitted && fullName.isBlank()) "Vui lòng nhập họ tên" else null
-            )
-            UriiFormField(
-                phone, { phone = it }, "Số điện thoại *", "0901234567",
-                errorText = if (submitted && phone.isBlank()) "Vui lòng nhập số điện thoại" else null
-            )
-            UriiFormField(
-                email, { email = it }, "Email *", "ban@example.com",
-                errorText = if (submitted && email.isBlank()) "Vui lòng nhập email" else null
-            )
-            UriiFormField(
-                requestName, { requestName = it }, "Tên mẫu đặt làm *", "Móc khóa mèo thần tài...",
-                errorText = if (submitted && requestName.isBlank()) "Vui lòng nhập tên mẫu đặt làm" else null
-            )
-
-            // Size: Unit chips + Width & Height side-by-side on 1 row
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Kích thước *",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = UriiColors.OnSurface
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("cm", "mm", "ô").forEach { unit ->
-                            val selected = sizeUnit == unit
-                            Surface(
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
-                                color = if (selected) UriiColors.Primary else UriiColors.SurfaceCard,
-                                border = if (selected) null else BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
-                                modifier = Modifier.clickable { sizeUnit = unit }
-                            ) {
-                                Text(
-                                    text = unit,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) UriiColors.OnPrimary else UriiColors.OnSurface,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                )
-                            }
+            // Hero intro card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().background(UriiGradients.WarmCream)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(46.dp).clip(CircleShape).background(UriiGradients.BrandRed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "Thiết kế riêng từ ý tưởng của bạn",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = UriiColors.PrimaryDark
+                            )
+                            Text(
+                                "Urii nhận làm móc khóa, tranh treo, charm & quà tặng hạt nhựa ủi theo yêu cầu.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
+                            Text(
+                                "Xem cách đặt & quy trình →",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = UriiColors.Primary,
+                                modifier = Modifier.clickable { showIntroDialog = true }
+                            )
                         }
                     }
+                    UriiCheckerboardStrip(rows = 1, squareSize = 7.dp, primaryColor = UriiColors.Primary, secondaryColor = UriiColors.Cream)
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
+            }
+
+            state.error?.let { UriiBannerNotice(it, NoticeTone.ERROR) }
+
+            // Section 1: Contact info
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = UriiColors.SurfaceCard,
+                border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Thông tin liên hệ", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
                     UriiFormField(
-                        value = widthValue,
-                        onValueChange = { widthValue = it },
-                        label = "Chiều rộng ($sizeUnit)",
-                        placeholder = "VD: 20",
-                        errorText = if (submitted && widthValue.isBlank()) "Nhập chiều rộng" else null,
-                        modifier = Modifier.weight(1f)
+                        fullName, { fullName = it }, "Họ tên *", "Nguyễn Minh Anh",
+                        errorText = if (submitted && fullName.isBlank()) "Vui lòng nhập họ tên" else null
                     )
                     UriiFormField(
-                        value = heightValue,
-                        onValueChange = { heightValue = it },
-                        label = "Chiều cao ($sizeUnit)",
-                        placeholder = "VD: 20",
-                        errorText = if (submitted && heightValue.isBlank()) "Nhập chiều cao" else null,
-                        modifier = Modifier.weight(1f)
+                        phone, { phone = it }, "Số điện thoại *", "0901234567",
+                        errorText = if (submitted && phone.isBlank()) "Vui lòng nhập số điện thoại" else null
+                    )
+                    UriiFormField(
+                        email, { email = it }, "Email *", "ban@example.com",
+                        errorText = if (submitted && email.isBlank()) "Vui lòng nhập email" else null
                     )
                 }
             }
 
-            UriiFormField(beadType, { beadType = it }, "Loại hạt", "VD: Mini 2.6mm / Midi 5mm")
-            UriiFormField(description, { description = it }, "Mô tả chi tiết", "Màu sắc, ghi chú riêng...")
+            // Section 2: Specification
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = UriiColors.SurfaceCard,
+                border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Chi tiết sản phẩm đặt làm", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                    UriiFormField(
+                        requestName, { requestName = it }, "Tên mẫu đặt làm *", "Móc khóa mèo thần tài...",
+                        errorText = if (submitted && requestName.isBlank()) "Vui lòng nhập tên mẫu đặt làm" else null
+                    )
 
-            if (imageUrl.isNotBlank()) {
-                AsyncImage(
-                    model = ImageUrlResolver.resolve(imageUrl),
-                    contentDescription = "Ảnh mẫu",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(120.dp).background(UriiColors.SurfaceContainer, MaterialTheme.shapes.small)
-                )
+                    // Size: Unit chips + Width & Height side-by-side on 1 row
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Kích thước *",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = UriiColors.OnSurface
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("cm", "mm", "ô").forEach { unit ->
+                                    val selected = sizeUnit == unit
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (selected) UriiColors.Primary else UriiColors.SurfaceContainer,
+                                        border = if (selected) null else BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                                        modifier = Modifier.clickable { sizeUnit = unit }
+                                    ) {
+                                        Text(
+                                            text = unit,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) UriiColors.OnPrimary else UriiColors.OnSurface,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            UriiFormField(
+                                value = widthValue,
+                                onValueChange = { widthValue = it },
+                                label = "Chiều rộng ($sizeUnit)",
+                                placeholder = "VD: 20",
+                                errorText = if (submitted && widthValue.isBlank()) "Nhập chiều rộng" else null,
+                                modifier = Modifier.weight(1f)
+                            )
+                            UriiFormField(
+                                value = heightValue,
+                                onValueChange = { heightValue = it },
+                                label = "Chiều cao ($sizeUnit)",
+                                placeholder = "VD: 20",
+                                errorText = if (submitted && heightValue.isBlank()) "Nhập chiều cao" else null,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    // Bead type dropdown: 3 sizes (2.6mm, 5mm, 10mm) x 4 brands (MARD, Artkal, Perler, Hama)
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            "Loại hạt & thương hiệu *",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = UriiColors.OnSurface
+                        )
+                        ExposedDropdownMenuBox(
+                            expanded = beadDropdownExpanded,
+                            onExpandedChange = { beadDropdownExpanded = !beadDropdownExpanded },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = beadType,
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = beadDropdownExpanded) },
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = UriiColors.OnSurface),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = UriiColors.SurfaceContainer,
+                                    unfocusedContainerColor = UriiColors.SurfaceContainer,
+                                    focusedBorderColor = UriiColors.Primary,
+                                    unfocusedBorderColor = UriiColors.OutlineVariant
+                                ),
+                                modifier = Modifier
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = beadDropdownExpanded,
+                                onDismissRequest = { beadDropdownExpanded = false },
+                                containerColor = UriiColors.SurfaceCard
+                            ) {
+                                BEAD_TYPE_OPTIONS.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                option,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = if (option == beadType) UriiColors.Primary else UriiColors.OnSurface,
+                                                fontWeight = if (option == beadType) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            beadType = option
+                                            beadDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "Gồm 3 kích thước chuẩn (2.6mm, 5mm, 10mm) và 4 hãng (MARD, Artkal, Perler, Hama).",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                            color = UriiColors.OnSurfaceVariant
+                        )
+                    }
+
+                    UriiFormField(description, { description = it }, "Mô tả chi tiết", "Màu sắc, phụ kiện móc khóa, ghi chú riêng...")
+
+                    if (imageUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = ImageUrlResolver.resolve(imageUrl),
+                            contentDescription = "Ảnh mẫu",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(120.dp).clip(RoundedCornerShape(14.dp)).background(UriiColors.SurfaceContainer)
+                        )
+                    }
+                    UriiSecondaryButton(
+                        text = if (uploading) "Đang tải ảnh..." else "Tải ảnh mẫu tham khảo",
+                        enabled = !uploading,
+                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    )
+                }
             }
-            UriiSecondaryButton(
-                text = if (uploading) "Đang tải ảnh..." else "Tải ảnh mẫu tham khảo",
-                enabled = !uploading,
-                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-            )
+
             UriiPrimaryButton(
                 text = "Gửi yêu cầu báo giá",
                 loading = state.submitting,
@@ -300,6 +498,22 @@ fun CustomOrderFormScreen(
 }
 
 @Composable
+private fun CustomOrderIntroStep(num: String, title: String, desc: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            modifier = Modifier.size(22.dp).clip(CircleShape).background(UriiColors.Primary),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(num, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
+            Text(desc, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+        }
+    }
+}
+
+@Composable
 fun CustomOrderHistoryScreen(
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
@@ -316,21 +530,51 @@ fun CustomOrderHistoryScreen(
             state.orders.isEmpty() -> UriiEmptyView("Bạn chưa có yêu cầu đặt làm riêng nào.")
             else -> LazyColumn(contentPadding = PaddingValues(UriiSpacing.PageMargin), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.orders, key = { it.id }) { item ->
+                    val thumb = ImageUrlResolver.resolve(item.imageUrl)
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(16.dp),
                         color = UriiColors.SurfaceCard,
                         border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenDetail(item.id) }
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onOpenDetail(item.id) }
                     ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(item.id, style = UriiMonoStyle)
-                                UriiStatusBadge(item.status)
+                        Row(
+                            Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(UriiColors.HeroCream),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!thumb.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = thumb,
+                                        contentDescription = item.requestName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = UriiColors.Primary.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
                             }
-                            Text(item.requestName, style = MaterialTheme.typography.titleMedium)
-                            Text("${item.size} • ${item.beadType}", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
-                            item.quotedPrice?.let {
-                                Text("Báo giá: ${CurrencyFormatter.formatVnd(it)}", style = MaterialTheme.typography.labelLarge, color = UriiColors.Primary)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(item.id, style = UriiMonoStyle.copy(fontSize = 11.sp), color = UriiColors.OnSurfaceVariant)
+                                    UriiStatusBadge(item.status)
+                                }
+                                Text(item.requestName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark, maxLines = 1)
+                                Text("${item.size} • ${item.beadType}", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant, maxLines = 1)
+                                item.quotedPrice?.let {
+                                    Text("Báo giá: ${CurrencyFormatter.formatVnd(it)}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.Primary)
+                                }
                             }
                         }
                     }

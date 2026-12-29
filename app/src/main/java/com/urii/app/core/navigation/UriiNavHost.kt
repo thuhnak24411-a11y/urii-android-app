@@ -62,8 +62,9 @@ import com.urii.app.R
 import com.urii.app.core.designsystem.NunitoRoundedFontFamily
 import com.urii.app.core.designsystem.UriiColors
 import com.urii.app.core.designsystem.UriiTheme
-import com.urii.app.feature.account.AboutPoliciesScreen
+import com.urii.app.feature.account.AboutScreen
 import com.urii.app.feature.account.AccountHubScreen
+import com.urii.app.feature.account.PoliciesScreen
 import com.urii.app.feature.account.AddressBookScreen
 import com.urii.app.feature.account.MyReviewsScreen
 import com.urii.app.feature.account.NotificationsScreen
@@ -78,6 +79,7 @@ import com.urii.app.feature.auth.OtpScreen
 import com.urii.app.feature.auth.RegisterScreen
 import com.urii.app.feature.auth.WelcomeScreen
 import com.urii.app.feature.blog.BlogCreateScreen
+import com.urii.app.feature.search.GlobalSearchScreen
 import com.urii.app.feature.blog.BlogDetailScreen
 import com.urii.app.feature.blog.BlogListScreen
 import com.urii.app.feature.catalog.ProductDetailScreen
@@ -277,7 +279,17 @@ fun UriiNavHost(
                     onOpenBlogDetail = { slug -> navController.navigate(UriiRoute.BlogDetail(slug)) },
                     onOpenSupportChat = { navController.navigate(UriiRoute.SupportChat) },
                     onOpenPixelStudio = { navController.navigate(UriiRoute.PixelStudio) },
+                    onOpenSearch = { navController.navigate(UriiRoute.Search("all")) },
                     onShowMessage = showMessage
+                )
+            }
+            composable<UriiRoute.Search> { entry ->
+                val args = entry.toRoute<UriiRoute.Search>()
+                GlobalSearchScreen(
+                    initialScope = args.initialScope,
+                    onBack = { navController.popBackStack() },
+                    onOpenProduct = { id -> navController.navigate(UriiRoute.ProductDetail(id)) },
+                    onOpenMap = { id -> navController.navigate(UriiRoute.MapDetail(id)) }
                 )
             }
             composable<UriiRoute.Products> { entry ->
@@ -314,7 +326,17 @@ fun UriiNavHost(
                     onBack = { navController.popBackStack() },
                     onNeedAuth = requireAuth,
                     onOpenCart = { if (currentUser != null) navController.navigate(UriiRoute.Cart) else requireAuth() },
-                    onShowMessage = showMessage
+                    onShowMessage = showMessage,
+                    onOpenSearch = { navController.navigate(UriiRoute.Search("products")) },
+                    onOpenHome = {
+                        navController.navigate(UriiRoute.Home) {
+                            popUpTo<UriiRoute.Home> { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenChat = { navController.navigate(UriiRoute.SupportChat) },
+                    onBuyNowToCheckout = { if (currentUser != null) navController.navigate(UriiRoute.Checkout) else requireAuth() },
+                    onOpenProduct = { id -> navController.navigate(UriiRoute.ProductDetail(id)) }
                 )
             }
             composable<UriiRoute.Cart> {
@@ -390,7 +412,8 @@ fun UriiNavHost(
                     onOpenCustomOrder = {
                         if (currentUser != null) navController.navigate(UriiRoute.CustomOrderForm) else requireAuth()
                     },
-                    onShowMessage = showMessage
+                    onShowMessage = showMessage,
+                    onOpenSearch = { navController.navigate(UriiRoute.Search("maps")) }
                 )
             }
             composable<UriiRoute.CreateMap> {
@@ -460,6 +483,7 @@ fun UriiNavHost(
                     onOpenSavedBlogs = { navController.navigate(UriiRoute.BlogList("saved")) },
                     onOpenSupport = { navController.navigate(UriiRoute.SupportChat) },
                     onOpenAbout = { navController.navigate(UriiRoute.About) },
+                    onOpenPolicies = { navController.navigate(UriiRoute.Policies) },
                     onOpenPixelStudio = { navController.navigate(UriiRoute.PixelStudio) },
                     onOpenSettings = { navController.navigate(UriiRoute.Settings) },
                     onLogout = {
@@ -485,37 +509,64 @@ fun UriiNavHost(
                 NotificationsScreen(
                     onBack = { navController.popBackStack() },
                     onNavigateUrl = { rawUrl, categoryId ->
-                        val url = rawUrl.orEmpty().trim()
+                        val url = android.net.Uri.decode(rawUrl.orEmpty().trim())
+                        val cleanPath = url.substringBefore("?").trimEnd('/')
                         when {
-                            url.startsWith("/account/orders/") -> {
-                                val slug = url.removePrefix("/account/orders/").substringBefore("?")
+                            cleanPath.startsWith("/account/orders/") -> {
+                                val slug = cleanPath.removePrefix("/account/orders/")
                                 if (slug.isNotBlank()) navController.navigate(UriiRoute.OrderDetail(slug))
                                 else navController.navigate(UriiRoute.Orders)
                             }
-                            url.startsWith("/orders") || categoryId == "order" -> navController.navigate(UriiRoute.Orders)
-                            url.startsWith("/custom-orders/") -> {
-                                val id = url.removePrefix("/custom-orders/").substringBefore("?")
+                            cleanPath.startsWith("/orders/") -> {
+                                val slug = cleanPath.removePrefix("/orders/")
+                                if (slug.isNotBlank()) navController.navigate(UriiRoute.OrderDetail(slug))
+                                else navController.navigate(UriiRoute.Orders)
+                            }
+                            cleanPath == "/orders" || categoryId == "order" -> navController.navigate(UriiRoute.Orders)
+                            cleanPath.startsWith("/custom-order-list/") -> {
+                                val id = cleanPath.removePrefix("/custom-order-list/")
                                 if (id.isNotBlank()) navController.navigate(UriiRoute.CustomOrderDetail(id))
                                 else navController.navigate(UriiRoute.CustomOrderHistory)
                             }
-                            url.startsWith("/custom-order") || categoryId == "custom_order" -> navController.navigate(UriiRoute.CustomOrderHistory)
-                            url.startsWith("/vouchers") || categoryId == "promotion" -> navController.navigate(UriiRoute.Vouchers)
-                            url.startsWith("/chat") || categoryId == "support" -> navController.navigate(UriiRoute.SupportChat)
-                            url.startsWith("/blog") || categoryId == "community" -> navController.navigate(UriiRoute.BlogList("all"))
-                            url.startsWith("/product-detail/") -> {
-                                val id = url.removePrefix("/product-detail/").substringBefore("?")
+                            cleanPath.startsWith("/custom-orders/") -> {
+                                val id = cleanPath.removePrefix("/custom-orders/")
+                                if (id.isNotBlank()) navController.navigate(UriiRoute.CustomOrderDetail(id))
+                                else navController.navigate(UriiRoute.CustomOrderHistory)
+                            }
+                            cleanPath.startsWith("/custom-order") || categoryId == "custom_order" -> navController.navigate(UriiRoute.CustomOrderHistory)
+                            cleanPath.startsWith("/vouchers") || categoryId == "promotion" -> navController.navigate(UriiRoute.Vouchers)
+                            cleanPath.startsWith("/chat") || cleanPath.startsWith("/chatbot") || cleanPath.startsWith("/support") || categoryId == "support" -> navController.navigate(UriiRoute.SupportChat)
+                            cleanPath.startsWith("/blog-detail/") -> {
+                                val slug = cleanPath.removePrefix("/blog-detail/")
+                                if (slug.isNotBlank()) navController.navigate(UriiRoute.BlogDetail(slug))
+                                else navController.navigate(UriiRoute.BlogList("all"))
+                            }
+                            cleanPath.startsWith("/blog") || categoryId == "community" -> navController.navigate(UriiRoute.BlogList("all"))
+                            cleanPath.startsWith("/product-detail/") -> {
+                                val id = cleanPath.removePrefix("/product-detail/")
                                 if (id.isNotBlank()) navController.navigate(UriiRoute.ProductDetail(id))
                             }
-                            url.startsWith("/products") || categoryId == "catalog" -> navController.navigate(UriiRoute.Products())
-                            url.startsWith("/sample-maps") -> navController.navigate(UriiRoute.Maps())
-                            url.startsWith("/account") || categoryId == "account" -> navController.navigate(UriiRoute.ProfileEdit)
+                            cleanPath.startsWith("/products") || categoryId == "catalog" -> navController.navigate(UriiRoute.Products())
+                            cleanPath.startsWith("/sample-maps-detail") -> {
+                                val id = url.substringAfter("id=", "").substringBefore("&")
+                                if (id.isNotBlank()) navController.navigate(UriiRoute.MapDetail(id))
+                                else navController.navigate(UriiRoute.Maps())
+                            }
+                            cleanPath.startsWith("/sample-maps") -> navController.navigate(UriiRoute.Maps())
+                            cleanPath.startsWith("/account") || categoryId == "account" -> navController.navigate(UriiRoute.ProfileEdit)
                             else -> navController.navigate(UriiRoute.Home)
                         }
                     }
                 )
             }
             composable<UriiRoute.About> {
-                AboutPoliciesScreen(
+                AboutScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSupport = { navController.navigate(UriiRoute.SupportChat) }
+                )
+            }
+            composable<UriiRoute.Policies> {
+                PoliciesScreen(
                     onBack = { navController.popBackStack() },
                     onOpenSupport = { navController.navigate(UriiRoute.SupportChat) }
                 )
@@ -634,7 +685,13 @@ fun UriiFloatingBottomBar(
             ) {
                 BottomNavTab.entries.forEach { tab ->
                     val isSelected = tab == selectedTab
-                    val label = stringResource(tab.labelRes)
+                    val label = when (tab) {
+                    BottomNavTab.HOME -> com.urii.app.core.designsystem.UriiStrings.t("Trang chủ", "Home")
+                    BottomNavTab.SHOP -> com.urii.app.core.designsystem.UriiStrings.t("Sản phẩm", "Shop")
+                    BottomNavTab.CREATE -> com.urii.app.core.designsystem.UriiStrings.t("Sáng tạo", "Create")
+                    BottomNavTab.COMMUNITY -> com.urii.app.core.designsystem.UriiStrings.t("Cộng đồng", "Community")
+                    BottomNavTab.ACCOUNT -> com.urii.app.core.designsystem.UriiStrings.t("Tài khoản", "Account")
+                }
                     val containerColor by animateColorAsState(
                         targetValue = if (isSelected) UriiColors.Cream else Color.Transparent,
                         animationSpec = tween(durationMillis = 200),

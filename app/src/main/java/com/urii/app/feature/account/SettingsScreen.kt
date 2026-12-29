@@ -154,7 +154,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        UriiTopBar("Cài đặt", onBack = onBack)
+        UriiTopBar(com.urii.app.core.designsystem.UriiStrings.t("Cài đặt", "Settings"), onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -163,9 +163,9 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Theme Mode
-            SettingsSectionCard(title = "Giao diện", icon = Icons.Filled.DarkMode) {
+            SettingsSectionCard(title = com.urii.app.core.designsystem.UriiStrings.t("Giao diện", "Appearance"), icon = Icons.Filled.DarkMode) {
                 Text(
-                    "Chế độ sáng / tối",
+                    com.urii.app.core.designsystem.UriiStrings.t("Chế độ sáng / tối", "Light / Dark mode"),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -174,9 +174,8 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
-                        "system" to "Hệ thống",
-                        "light" to "Sáng",
-                        "dark" to "Tối"
+                        "light" to com.urii.app.core.designsystem.UriiStrings.t("Sáng", "Light"),
+                        "dark" to com.urii.app.core.designsystem.UriiStrings.t("Tối", "Dark")
                     ).forEach { (id, label) ->
                         val active = settings.themeMode == id
                         Surface(
@@ -189,7 +188,7 @@ fun SettingsScreen(
                                 .clickable {
                                     viewModel.settingsStore.setThemeMode(id)
                                     viewModel.syncSettingsToBackend()
-                                    onShowMessage("Đã đổi giao diện: $label")
+                                    onShowMessage(com.urii.app.core.designsystem.UriiStrings.t("Đã đổi giao diện: $label", "Theme changed: $label"))
                                 }
                         ) {
                             Box(
@@ -208,7 +207,7 @@ fun SettingsScreen(
             }
 
             // Language
-            SettingsSectionCard(title = "Ngôn ngữ", icon = Icons.Filled.Language) {
+            SettingsSectionCard(title = com.urii.app.core.designsystem.UriiStrings.t("Ngôn ngữ", "Language"), icon = Icons.Filled.Language) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -227,10 +226,11 @@ fun SettingsScreen(
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {
                                     viewModel.settingsStore.setLanguage(id)
+                                    com.urii.app.core.designsystem.UriiStrings.language = id
                                     viewModel.syncSettingsToBackend()
                                     onShowMessage(
-                                        if (id == "vi") "Đã chọn Tiếng Việt"
-                                        else "Language saved (English strings arriving in next update)"
+                                        if (id == "vi") "Đã chuyển sang Tiếng Việt"
+                                        else "Switched language to English!"
                                     )
                                 }
                         ) {

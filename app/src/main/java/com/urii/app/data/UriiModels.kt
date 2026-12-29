@@ -340,12 +340,21 @@ data class ReviewReplyDto(
 )
 
 @Serializable
+data class ReviewProductDto(
+    val id: String = "",
+    val name: String = "",
+    val image: String? = null,
+    val slug: String? = null
+)
+
+@Serializable
 data class ReviewDto(
     val id: String = "",
     val orderId: String = "",
     val productId: String = "",
     val productName: String? = null,
     val productImage: String? = null,
+    val product: ReviewProductDto? = null,
     val author: String? = null,
     val userName: String? = null,
     val avatar: String? = null,
@@ -361,6 +370,8 @@ data class ReviewDto(
     val likesCount: Int = 0,
     val isLiked: Boolean = false
 ) {
+    val resolvedProductName: String get() = productName?.takeIf { it.isNotBlank() } ?: product?.name?.takeIf { it.isNotBlank() } ?: productId
+    val resolvedProductImage: String? get() = productImage?.takeIf { it.isNotBlank() } ?: product?.image?.takeIf { it.isNotBlank() }
     val resolvedAvatar: String? get() = userAvatar?.takeIf { it.isNotBlank() } ?: avatar?.takeIf { it.isNotBlank() }
     val allImages: List<String>
         get() = (images + media.filter { it.type == "image" }.map { it.url }).filter { it.isNotBlank() }.distinct()

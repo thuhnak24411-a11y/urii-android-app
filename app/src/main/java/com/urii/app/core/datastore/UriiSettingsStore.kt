@@ -10,8 +10,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 data class UriiAppSettings(
-    val themeMode: String = "system", // "system" | "light" | "dark"
-    val language: String = "vi",      // "vi" | "en"
+    val themeMode: String = "light", // "light" | "dark" (default light)
+    val language: String = "vi",     // "vi" | "en"
     val notifOrders: Boolean = true,
     val notifPromo: Boolean = true,
     val notifCommunity: Boolean = true,
@@ -27,18 +27,22 @@ class UriiSettingsStore @Inject constructor(
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<UriiAppSettings> = _settings.asStateFlow()
 
-    private fun readSettings(): UriiAppSettings = UriiAppSettings(
-        themeMode = prefs.getString(KEY_THEME, "system") ?: "system",
-        language = prefs.getString(KEY_LANG, "vi") ?: "vi",
-        notifOrders = prefs.getBoolean(KEY_NOTIF_ORDERS, true),
-        notifPromo = prefs.getBoolean(KEY_NOTIF_PROMO, true),
-        notifCommunity = prefs.getBoolean(KEY_NOTIF_COMMUNITY, true),
-        gameSoundEnabled = prefs.getBoolean(KEY_GAME_SOUND, true)
-    )
+    private fun readSettings(): UriiAppSettings {
+        val rawTheme = prefs.getString(KEY_THEME, "light") ?: "light"
+        return UriiAppSettings(
+            themeMode = if (rawTheme == "dark") "dark" else "light",
+            language = prefs.getString(KEY_LANG, "vi") ?: "vi",
+            notifOrders = prefs.getBoolean(KEY_NOTIF_ORDERS, true),
+            notifPromo = prefs.getBoolean(KEY_NOTIF_PROMO, true),
+            notifCommunity = prefs.getBoolean(KEY_NOTIF_COMMUNITY, true),
+            gameSoundEnabled = prefs.getBoolean(KEY_GAME_SOUND, true)
+        )
+    }
 
     fun setThemeMode(mode: String) {
-        prefs.edit { putString(KEY_THEME, mode) }
-        _settings.value = _settings.value.copy(themeMode = mode)
+        val clean = if (mode == "dark") "dark" else "light"
+        prefs.edit(commit = true) { putString(KEY_THEME, clean) }
+        _settings.value = _settings.value.copy(themeMode = clean)
     }
 
     fun setLanguage(lang: String) {

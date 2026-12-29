@@ -60,15 +60,19 @@ exports.getCart = async (req, res) => {
 };
 
 exports.addItem = async (req, res) => {
-  if (!isValidBody(req.body, ['productId', 'variantIndex', 'variantName', 'quantity', 'selected'])
-    || typeof req.body.productId !== 'string'
-    || !Number.isInteger(req.body.quantity)
-    || req.body.quantity < 1
-    || (req.body.variantIndex !== undefined && req.body.variantIndex !== null
-      && !Number.isInteger(req.body.variantIndex))
-    || (req.body.variantName !== undefined && req.body.variantName !== null
-      && typeof req.body.variantName !== 'string')
-    || (req.body.selected !== undefined && typeof req.body.selected !== 'boolean')) {
+  const rawBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const qty = rawBody.quantity === undefined || rawBody.quantity === null ? 1 : Number(rawBody.quantity);
+  const selectedFlag = rawBody.selected === undefined || rawBody.selected === null ? true : rawBody.selected;
+  if (!isValidBody(rawBody, ['productId', 'variantIndex', 'variantName', 'quantity', 'selected'])
+    || typeof rawBody.productId !== 'string'
+    || !rawBody.productId.trim()
+    || !Number.isInteger(qty)
+    || qty < 1
+    || (rawBody.variantIndex !== undefined && rawBody.variantIndex !== null
+      && !Number.isInteger(rawBody.variantIndex))
+    || (rawBody.variantName !== undefined && rawBody.variantName !== null
+      && typeof rawBody.variantName !== 'string')
+    || typeof selectedFlag !== 'boolean') {
     res.status(400).json({ message: 'Thông tin sản phẩm trong giỏ hàng không hợp lệ.' });
     return;
   }
@@ -76,26 +80,34 @@ exports.addItem = async (req, res) => {
   try {
     const userId = await getCustomerId(req, res);
     if (!userId) return;
-    const product = await Product.findOne({ id: req.body.productId }).lean();
+    const rawPid = rawBody.productId.trim();
+    const lookupOr = [{ id: rawPid }, { slug: rawPid }];
+    if (mongoose.isValidObjectId(rawPid)) lookupOr.push({ _id: rawPid });
+    const product = await Product.findOne({ $or: lookupOr }).lean();
     if (!product) {
       res.status(404).json({ message: 'Không tìm thấy sản phẩm.' });
       return;
     }
 
-    const variantIndex = req.body.variantName == null
-      ? req.body.variantIndex
-      : Array.isArray(product.variants)
-        ? product.variants.findIndex((variant) => variant.name === req.body.variantName)
-        : -1;
-    if (variantIndex === -1) {
-      res.status(400).json({ message: 'Không tìm thấy phân loại sản phẩm.' });
-      return;
+    const variants = Array.isArray(product.variants) ? product.variants : [];
+    let variantIndex = null;
+    if (variants.length > 0) {
+      if (Number.isInteger(rawBody.variantIndex) && rawBody.variantIndex >= 0 && rawBody.variantIndex < variants.length) {
+        variantIndex = rawBody.variantIndex;
+      } else if (typeof rawBody.variantName === 'string' && rawBody.variantName.trim()) {
+        variantIndex = variants.findIndex((variant) => variant.name === rawBody.variantName.trim());
+      } else {
+        variantIndex = 0;
+      }
+      if (variantIndex === -1) variantIndex = 0;
     }
     const normalized = normalizeCartItem({
-      ...req.body,
+      ...rawBody,
+      productId: product.id,
+      quantity: qty,
       variantIndex,
       itemId: randomUUID(),
-      selected: req.body.selected ?? true
+      selected: selectedFlag
     }, product);
     const cart = await getOrCreateCart(userId);
     const existing = cart.items.find((item) => (

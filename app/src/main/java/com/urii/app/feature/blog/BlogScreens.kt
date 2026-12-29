@@ -695,56 +695,6 @@ fun BlogDetailScreen(
                     }
                 }
 
-                // Interaction summary row directly beneath cover image (Views • Likes • Comments)
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = UriiColors.HeroCream,
-                    border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(Icons.Outlined.Visibility, null, tint = UriiColors.PrimaryDark, modifier = Modifier.size(17.dp))
-                            Text("${blog.views}", style = MaterialTheme.typography.labelLarge, color = UriiColors.PrimaryDark)
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier.clickable { viewModel.toggleLike(blog.id, onNeedAuth) }
-                        ) {
-                            Icon(
-                                if (isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                null,
-                                tint = UriiColors.Primary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text("${blog.likes}", style = MaterialTheme.typography.labelLarge, color = UriiColors.Primary)
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier.clickable { showLikesPopup = true }
-                        ) {
-                            Icon(Icons.Outlined.ChatBubbleOutline, null, tint = UriiColors.PrimaryDark, modifier = Modifier.size(16.dp))
-                            Text("${state.comments.size} • Chi tiết", style = MaterialTheme.typography.labelMedium, color = UriiColors.PrimaryDark)
-                        }
-                    }
-                }
-                if (showLikesPopup) {
-                    LaunchedEffect(blog.id) { viewModel.loadLikers(blog.id) }
-                    BlogInteractionsDialog(
-                        blog = blog,
-                        comments = state.comments,
-                        likers = state.likers,
-                        isLikedByMe = isLiked,
-                        onDismiss = { showLikesPopup = false }
-                    )
-                }
-
                 blog.category?.let { UriiStatusBadge(it, UriiColors.Cream, UriiColors.PrimaryDark) }
                 Text(blog.title, style = MaterialTheme.typography.headlineMedium, color = UriiColors.PrimaryDark)
 
@@ -1464,16 +1414,37 @@ fun BlogCreateScreen(
     var content by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Hướng dẫn DIY") }
     var imageUrl by remember { mutableStateOf("") }
+    var localCoverUri by remember { mutableStateOf<Uri?>(null) }
     var uploading by remember { mutableStateOf(false) }
     var submitted by remember { mutableStateOf(false) }
+    var previewMode by remember { mutableStateOf(false) }
+    var acceptedGuidelines by remember { mutableStateOf(false) }
+    var showGuidelines by remember { mutableStateOf(false) }
+
+    val categories = listOf("Hướng dẫn DIY", "Ý tưởng thiết kế", "Góc nghệ thuật", "Mẹo vặt")
+    val wordCount = remember(content) {
+        content.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+    }
+
+    fun wrapOrAppend(prefix: String, suffix: String = "") {
+        content = if (content.isBlank()) "${prefix}nội dung$suffix"
+        else "$content\n${prefix}nội dung$suffix"
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
+            localCoverUri = uri
             scope.launch {
                 uploading = true
                 when (val res = viewModel.uploadImage(context, uri)) {
-                    is ApiResult.Success -> { imageUrl = res.data; onShowMessage("Đã tải ảnh bìa!") }
-                    is ApiResult.Error -> onShowMessage(res.message)
+                    is ApiResult.Success -> {
+                        imageUrl = res.data
+                        onShowMessage("Đã tải ảnh bìa thành công!")
+                    }
+                    is ApiResult.Error -> {
+                        localCoverUri = null
+                        onShowMessage(res.message)
+                    }
                 }
                 uploading = false
             }
@@ -1486,23 +1457,273 @@ fun BlogCreateScreen(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Community guidelines collapsible banner (inherited from web blog-create)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (acceptedGuidelines) UriiColors.SuccessContainer.copy(alpha = 0.45f) else UriiColors.HeroCream,
+                border = BorderStroke(0.9.dp, if (acceptedGuidelines) UriiColors.OnSuccessContainer.copy(alpha = 0.3f) else UriiColors.SoftTaglineBorder),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { showGuidelines = !showGuidelines }
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (acceptedGuidelines) "✓ Đã đồng ý quy chuẩn cộng đồng" else "Quy chuẩn cộng đồng Urii",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = UriiColors.PrimaryDark
+                        )
+                        Text(
+                            if (showGuidelines) "Thu gọn" else "Xem",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = UriiColors.Primary
+                        )
+                    }
+                    AnimatedVisibility(visible = showGuidelines) {
+                        Text(
+                            "1. Văn minh & Tôn trọng: Không ngôn từ thô tục, công kích.\n" +
+                                "2. Tác quyền: Ghi nguồn khi dùng mẫu sưu tầm.\n" +
+                                "3. An toàn: Chia sẻ đúng kinh nghiệm ủi hạt nhiệt an toàn.\n" +
+                                "4. Không spam quảng cáo ngoài cộng đồng Urii.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = UriiColors.OnSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Cover image uploader + LIVE PREVIEW!
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = UriiColors.SurfaceCard,
+                border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Ảnh bìa bài viết", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
+                    val previewModel: Any? = localCoverUri ?: ImageUrlResolver.resolve(imageUrl)
+                    if (previewModel != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(170.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(UriiColors.HeroCream)
+                        ) {
+                            AsyncImage(
+                                model = previewModel,
+                                contentDescription = "Ảnh bìa đã tải",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.6f),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp)
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable { localCoverUri = null; imageUrl = "" }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Close, "Xóa ảnh bìa", tint = Color.White, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (uploading) Color(0xCC332527) else Color(0xCC1E7A3D),
+                                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                            ) {
+                                Text(
+                                    if (uploading) "Đang tải lên..." else "✓ Đã tải ảnh bìa",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                    UriiSecondaryButton(
+                        text = if (uploading) "Đang tải ảnh..." else if (previewModel != null) "Đổi ảnh bìa khác" else "Chọn ảnh bìa",
+                        enabled = !uploading,
+                        onClick = {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    )
+                }
+            }
+
             UriiFormField(
                 title, { title = it }, "Tiêu đề bài viết *", "VD: Mẹo ủi hạt đều đẹp...",
                 errorText = if (submitted && title.isBlank()) "Vui lòng nhập tiêu đề bài viết" else null
             )
-            UriiFormField(category, { category = it }, "Chuyên mục", "Hướng dẫn DIY / Ý tưởng thiết kế...")
+
+            // Category chips (matching web options)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Chuyên mục", style = MaterialTheme.typography.labelMedium, color = UriiColors.OnSurface)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.forEach { cat ->
+                        val active = category == cat
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (active) UriiColors.Primary else UriiColors.SurfaceCard,
+                            border = if (active) null else BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { category = cat }
+                        ) {
+                            Text(
+                                cat,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (active) Color.White else UriiColors.OnSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             UriiFormField(excerpt, { excerpt = it }, "Mô tả ngắn", "Tóm tắt nội dung...")
-            UriiFormField(
-                content, { content = it }, "Nội dung bài viết *", "Chia sẻ kinh nghiệm của bạn...",
-                errorText = if (submitted && content.isBlank()) "Vui lòng nhập nội dung bài viết" else null
-            )
-            UriiSecondaryButton(if (uploading) "Đang tải ảnh..." else "Chọn ảnh bìa", onClick = {
-                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }, enabled = !uploading)
-            UriiPrimaryButton("Đăng bài viết", onClick = {
+
+            // Web-style Rich Text Editor card
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = UriiColors.SurfaceCard,
+                border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    // Editor toolbar (inherited from web blog-create.html)
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().background(UriiColors.HeroCream)
+                    ) {
+                        val tools = listOf(
+                            "B" to { wrapOrAppend("**", "**") },
+                            "I" to { wrapOrAppend("*", "*") },
+                            "H2" to { wrapOrAppend("## ") },
+                            "H3" to { wrapOrAppend("### ") },
+                            "• List" to { wrapOrAppend("- ") },
+                            "1. List" to { wrapOrAppend("1. ") },
+                            "❝ Trích dẫn" to { wrapOrAppend("> ") },
+                            "— Kẻ ngang" to { content = "$content\n---\n" }
+                        )
+                        items(tools) { (label, action) ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = UriiColors.SurfaceCard,
+                                border = BorderStroke(0.8.dp, UriiColors.OutlineVariant),
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = action)
+                            ) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = UriiColors.PrimaryDark,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (previewMode) UriiColors.Primary else UriiColors.Cream,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { previewMode = !previewMode }
+                            ) {
+                                Text(
+                                    if (previewMode) "Soạn thảo" else "Xem trước",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (previewMode) Color.White else UriiColors.PrimaryDark,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = UriiColors.OutlineVariant)
+
+                    if (previewMode) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                if (content.isBlank()) "Chưa có nội dung để xem trước..." else content,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (content.isBlank()) UriiColors.OnSurfaceVariant else UriiColors.OnSurface
+                            )
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = content,
+                            onValueChange = { content = it },
+                            placeholder = {
+                                Text(
+                                    "Bắt đầu viết nội dung bài viết của bạn tại đây...\nDùng thanh công cụ phía trên để định dạng tiêu đề, in đậm, danh sách...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = UriiColors.OnSurfaceVariant
+                                )
+                            },
+                            isError = submitted && content.isBlank(),
+                            supportingText = if (submitted && content.isBlank()) {
+                                { Text("Vui lòng nhập nội dung bài viết") }
+                            } else null,
+                            minLines = 7,
+                            maxLines = 16,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = UriiColors.OnSurface),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    HorizontalDivider(color = UriiColors.OutlineVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Số từ: $wordCount", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
+                        Text(
+                            if (acceptedGuidelines) "Sẵn sàng xuất bản" else "Cần đồng ý quy chuẩn",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (acceptedGuidelines) UriiColors.OnSuccessContainer else UriiColors.Primary
+                        )
+                    }
+                }
+            }
+
+            // Consent toggle row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { acceptedGuidelines = !acceptedGuidelines }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                androidx.compose.material3.Checkbox(
+                    checked = acceptedGuidelines,
+                    onCheckedChange = { acceptedGuidelines = it }
+                )
+                Text(
+                    "Tôi đồng ý tuân thủ Quy chuẩn cộng đồng & Hướng dẫn đăng bài Urii.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = UriiColors.OnSurface
+                )
+            }
+
+            UriiPrimaryButton("Đăng bài viết", enabled = !uploading, onClick = {
                 submitted = true
                 if (title.isBlank() || content.isBlank()) {
                     onShowMessage("Vui lòng nhập đầy đủ tiêu đề và nội dung bài viết.")
+                    return@UriiPrimaryButton
+                }
+                if (!acceptedGuidelines) {
+                    onShowMessage("Vui lòng tích đồng ý Quy chuẩn cộng đồng trước khi đăng bài.")
                     return@UriiPrimaryButton
                 }
                 viewModel.createPost(title, excerpt, content, category, imageUrl, onDone = onBack)

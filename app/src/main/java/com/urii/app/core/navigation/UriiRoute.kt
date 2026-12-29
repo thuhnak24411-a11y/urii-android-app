@@ -58,9 +58,11 @@ sealed interface UriiRoute {
     @Serializable data object MyReviews : UriiRoute
     @Serializable data object Notifications : UriiRoute
     @Serializable data object About : UriiRoute
+    @Serializable data object Policies : UriiRoute
     @Serializable data object SupportChat : UriiRoute
     @Serializable data object PixelStudio : UriiRoute
     @Serializable data object Settings : UriiRoute
+    @Serializable data class Search(val initialScope: String = "all") : UriiRoute
 }
 
 enum class BottomNavTab(

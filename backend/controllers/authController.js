@@ -69,7 +69,16 @@ function isSafeProfileImageUrl(value) {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith('/images/')) return !trimmed.includes('..') && !trimmed.includes('\\');
+  if (
+    trimmed.startsWith('/images/') ||
+    trimmed.startsWith('images/') ||
+    trimmed.startsWith('/api/images/') ||
+    trimmed.startsWith('api/images/') ||
+    trimmed.startsWith('/uploads/') ||
+    trimmed.startsWith('/api/uploads/')
+  ) {
+    return !trimmed.includes('..') && !trimmed.includes('\\');
+  }
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';
@@ -599,19 +608,24 @@ exports.updateMe = async (req, res) => {
   }
 
   if (updates.avatar !== undefined) {
-    if (!isSafeProfileImageUrl(updates.avatar)) {
+    const trimmedAvatar = typeof updates.avatar === 'string' ? updates.avatar.trim() : '';
+    if (!trimmedAvatar) {
+      delete updates.avatar;
+    } else if (!isSafeProfileImageUrl(trimmedAvatar)) {
       res.status(400).json({ message: 'Đường dẫn ảnh đại diện không hợp lệ.' });
       return;
+    } else {
+      updates.avatar = trimmedAvatar;
     }
-    updates.avatar = updates.avatar.trim();
   }
 
   if (updates.cover !== undefined) {
-    if (updates.cover !== '' && !isSafeProfileImageUrl(updates.cover)) {
+    const trimmedCover = typeof updates.cover === 'string' ? updates.cover.trim() : '';
+    if (trimmedCover && !isSafeProfileImageUrl(trimmedCover)) {
       res.status(400).json({ message: 'Đường dẫn ảnh bìa không hợp lệ.' });
       return;
     }
-    updates.cover = updates.cover.trim();
+    updates.cover = trimmedCover;
   }
 
   if (updates.gender !== undefined) {

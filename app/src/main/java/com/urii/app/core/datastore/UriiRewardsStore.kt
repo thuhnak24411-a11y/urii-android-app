@@ -11,10 +11,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Local per-user Xu Urii & Daily Check-In rewards store.
+ * Per-user Xu Urii, Daily Check-In & Daily Play Limit store.
+ * Always commits synchronously (`commit = true`) so closing the app immediately
+ * after checking in or winning a game never loses coins, streak, or play counts.
  * Convention: 1 xu = 1đ.
- * - Daily check-in streak rewards (Day 1..7): 100, 150, 200, 250, 300, 400, 600 xu.
- * - Urii Game rewards capped at 1,000 xu/day to keep the 1 xu = 1đ economy fair.
  */
 data class RewardsSnapshot(
     val userId: String = "guest",
@@ -23,15 +23,20 @@ data class RewardsSnapshot(
     val checkedInToday: Boolean = false,
     val nextCheckInReward: Int = 100,
     val dailyGameCoinsEarned: Int = 0,
-    val dailyGameCoinsCap: Int = 1000,
-)
+    val dailyGameCoinsCap: Int = 250,
+    val gamePlaysToday: Int = 0,
+    val maxDailyGamePlays: Int = 5,
+) {
+    val remainingPlays: Int get() = (maxDailyGamePlays - gamePlaysToday).coerceAtLeast(0)
+}
 
 @Singleton
 class UriiRewardsStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
     private val streakRewards = listOf(100, 150, 200, 250, 300, 400, 600)
-    private val dailyGameCap = 1000
+    private val dailyGameCap = 250
+    private val maxDailyPlays = 5
     private val _state = MutableStateFlow(RewardsSnapshot())
     val state: StateFlow<RewardsSnapshot> = _state.asStateFlow()
 
@@ -53,13 +58,11 @@ class UriiRewardsStore @Inject constructor(
             lastCheckIn == yesterdayStr() -> savedStreak
             else -> 0
         }
-        val nextDayIdx = if (checkedToday) {
-            (effectiveStreak % streakRewards.size)
-        } else {
-            (effectiveStreak % streakRewards.size)
-        }
+        val nextDayIdx = effectiveStreak % streakRewards.size
         val gameDate = p.getString("game_date", null)
         val gameEarned = if (gameDate == today) p.getInt("game_earned", 0) else 0
+        val playDate = p.getString("play_date", null)
+        val playsToday = if (playDate == today) p.getInt("plays_today", 0) else 0
 
         _state.value = RewardsSnapshot(
             userId = uid,
@@ -69,6 +72,8 @@ class UriiRewardsStore @Inject constructor(
             nextCheckInReward = streakRewards[nextDayIdx],
             dailyGameCoinsEarned = gameEarned,
             dailyGameCoinsCap = dailyGameCap,
+            gamePlaysToday = playsToday,
+            maxDailyGamePlays = maxDailyPlays,
         )
     }
 
@@ -81,7 +86,7 @@ class UriiRewardsStore @Inject constructor(
         val newStreak = cur.streak + 1
         val reward = streakRewards[(newStreak - 1) % streakRewards.size]
         val newCoins = cur.coins + reward
-        prefs(uid).edit {
+        prefs(uid).edit(commit = true) {
             putInt("coins", newCoins)
             putInt("streak", newStreak)
             putString("last_check_in", todayStr())
@@ -90,7 +95,21 @@ class UriiRewardsStore @Inject constructor(
         return reward
     }
 
-    /** Awards game coins up to the daily 1,000 xu cap. Returns actual coins awarded. */
+    /** Consumes 1 daily reward play if available. Returns true if allowed. */
+    fun consumeGamePlay(userId: String?): Boolean {
+        val uid = userId?.takeIf { it.isNotBlank() } ?: "guest"
+        refresh(uid)
+        val cur = _state.value
+        if (cur.gamePlaysToday >= maxDailyPlays) return false
+        prefs(uid).edit(commit = true) {
+            putString("play_date", todayStr())
+            putInt("plays_today", cur.gamePlaysToday + 1)
+        }
+        refresh(uid)
+        return true
+    }
+
+    /** Awards game coins up to the daily cap. Returns actual coins awarded. */
     fun awardGameCoins(userId: String?, requestedCoins: Int): Int {
         if (requestedCoins <= 0) return 0
         val uid = userId?.takeIf { it.isNotBlank() } ?: "guest"
@@ -99,7 +118,7 @@ class UriiRewardsStore @Inject constructor(
         val remaining = (dailyGameCap - cur.dailyGameCoinsEarned).coerceAtLeast(0)
         val grant = minOf(requestedCoins, remaining)
         if (grant <= 0) return 0
-        prefs(uid).edit {
+        prefs(uid).edit(commit = true) {
             putInt("coins", cur.coins + grant)
             putString("game_date", todayStr())
             putInt("game_earned", cur.dailyGameCoinsEarned + grant)
@@ -119,7 +138,7 @@ class UriiRewardsStore @Inject constructor(
 
     fun markCheckInPopupShownToday(userId: String?) {
         val uid = userId?.takeIf { it.isNotBlank() } ?: "guest"
-        prefs(uid).edit {
+        prefs(uid).edit(commit = true) {
             putString("popup_dismissed_date", todayStr())
         }
     }
@@ -127,7 +146,10 @@ class UriiRewardsStore @Inject constructor(
     fun rewardForDay(dayIndexZeroBased: Int): Int =
         streakRewards[dayIndexZeroBased.coerceIn(0, streakRewards.lastIndex)]
 
-    /** Syncs authoritative rewards snapshot returned by Backend MongoDB into local cache & UI. */
+    /**
+     * Safely merges Backend rewards snapshot into local cache so an empty/stale server
+     * response never wipes out freshly earned local coins or today's check-in.
+     */
     fun applyServerSnapshot(
         userId: String?,
         coins: Int,
@@ -138,21 +160,29 @@ class UriiRewardsStore @Inject constructor(
         dailyGameCoinsCap: Int
     ) {
         val uid = userId?.takeIf { it.isNotBlank() } ?: "guest"
-        prefs(uid).edit {
-            putInt("coins", coins.coerceAtLeast(0))
-            putInt("streak", streak.coerceAtLeast(0))
-            if (checkedInToday) putString("last_check_in", todayStr())
+        refresh(uid)
+        val local = _state.value
+        val mergedCoins = maxOf(local.coins, coins.coerceAtLeast(0))
+        val mergedStreak = maxOf(local.streak, streak.coerceAtLeast(0))
+        val mergedChecked = local.checkedInToday || checkedInToday
+        val mergedGameEarned = maxOf(local.dailyGameCoinsEarned, dailyGameCoinsEarned.coerceAtLeast(0))
+        val effectiveCap = minOf(dailyGameCap, dailyGameCoinsCap.coerceAtLeast(1))
+
+        prefs(uid).edit(commit = true) {
+            putInt("coins", mergedCoins)
+            putInt("streak", mergedStreak)
+            if (mergedChecked) putString("last_check_in", todayStr())
             putString("game_date", todayStr())
-            putInt("game_earned", dailyGameCoinsEarned.coerceAtLeast(0))
+            putInt("game_earned", mergedGameEarned)
         }
-        _state.value = RewardsSnapshot(
+        _state.value = local.copy(
             userId = uid,
-            coins = coins.coerceAtLeast(0),
-            streak = streak.coerceAtLeast(0),
-            checkedInToday = checkedInToday,
-            nextCheckInReward = nextCheckInReward,
-            dailyGameCoinsEarned = dailyGameCoinsEarned.coerceAtLeast(0),
-            dailyGameCoinsCap = dailyGameCoinsCap
+            coins = mergedCoins,
+            streak = mergedStreak,
+            checkedInToday = mergedChecked,
+            nextCheckInReward = if (mergedChecked) nextCheckInReward else local.nextCheckInReward,
+            dailyGameCoinsEarned = mergedGameEarned,
+            dailyGameCoinsCap = effectiveCap,
         )
     }
 }

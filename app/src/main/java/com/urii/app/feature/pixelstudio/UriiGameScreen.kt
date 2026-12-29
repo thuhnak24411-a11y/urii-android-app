@@ -31,13 +31,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -61,7 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -102,9 +99,9 @@ private data class CardLevelConfig(
 )
 
 private val CARD_LEVELS = listOf(
-    CardLevelConfig(1, "Cấp 1 (Dễ)", 6, 3, 60, 150, 50),
-    CardLevelConfig(2, "Cấp 2 (Vừa)", 8, 4, 90, 250, 80),
-    CardLevelConfig(3, "Cấp 3 (Khó)", 10, 4, 120, 400, 120),
+    CardLevelConfig(1, "Cấp 1 (Dễ)", 6, 3, 55, 20, 10),
+    CardLevelConfig(2, "Cấp 2 (Vừa)", 8, 4, 75, 35, 15),
+    CardLevelConfig(3, "Cấp 3 (Khó)", 10, 4, 90, 55, 20),
 )
 
 private val CARD_ART_POOL: List<Int> = listOf(
@@ -138,6 +135,9 @@ class UriiGameHubViewModel @Inject constructor(
     private val repo: com.urii.app.data.UriiRepository,
 ) : ViewModel() {
     fun refreshRewards() = rewardsStore.refresh(sessionStore.currentUser.value?.id)
+
+    fun tryConsumePlay(): Boolean = rewardsStore.consumeGamePlay(sessionStore.currentUser.value?.id)
+
     fun awardGameCoins(amount: Int, gameName: String = "Urii Game"): Int {
         val uid = sessionStore.currentUser.value?.id
         val localAward = rewardsStore.awardGameCoins(uid, amount)
@@ -168,15 +168,144 @@ fun UriiGameEntryScreen(
     onShowMessage: (String) -> Unit,
     hubViewModel: UriiGameHubViewModel = hiltViewModel(),
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val settingsPrefs = remember(context) {
+        context.getSharedPreferences("urii_app_settings", android.content.Context.MODE_PRIVATE)
+    }
+    var soundEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("game_sound_enabled", true)) }
+    val bgmPlayer = remember(context) {
+        runCatching {
+            android.media.MediaPlayer.create(context, R.raw.bgm_game)?.apply {
+                isLooping = true
+                setVolume(0.35f, 0.35f)
+            }
+        }.getOrNull()
+    }
+    LaunchedEffect(soundEnabled) {
+        if (soundEnabled) {
+            runCatching { if (bgmPlayer?.isPlaying == false) bgmPlayer.start() }
+        } else {
+            runCatching { if (bgmPlayer?.isPlaying == true) bgmPlayer.pause() }
+        }
+    }
+    DisposableEffect(settingsPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "game_sound_enabled") {
+                soundEnabled = prefs.getBoolean("game_sound_enabled", true)
+            }
+        }
+        settingsPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener)
+            runCatching {
+                bgmPlayer?.stop()
+                bgmPlayer?.release()
+            }
+        }
+    }
+
     var mode by remember { mutableStateOf(ActiveMiniGame.HUB) }
+    var pendingGameIntro by remember { mutableStateOf<ActiveMiniGame?>(null) }
     val rewards by hubViewModel.rewardsStore.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { hubViewModel.refreshRewards() }
 
+    pendingGameIntro?.let { target ->
+        val isMemory = target == ActiveMiniGame.MEMORY_CARDS
+        AlertDialog(
+            onDismissRequest = { pendingGameIntro = null },
+            containerColor = UriiColors.SurfaceCard,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Image(
+                        painter = painterResource(if (isMemory) R.drawable.game_icon_memory else R.drawable.game_icon_catch),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
+                    )
+                    Column {
+                        Text(
+                            if (isMemory) "Lật Thẻ Tìm Cặp" else "Hứng Hạt Nhựa",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = UriiColors.PrimaryDark,
+                        )
+                        Text(
+                            "Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays} lượt chơi hôm nay",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (rewards.remainingPlays > 0) UriiColors.Primary else UriiColors.Error,
+                        )
+                    }
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (isMemory) {
+                            "• Lật 2 thẻ có hình giống nhau để tạo cặp trước khi hết giờ.\n• Cấp càng cao càng nhiều cặp thẻ, thời gian chặt hơn nhưng thưởng xu lớn hơn.\n• Thưởng: Cấp 1 (+20 xu, 3 sao +10) / Cấp 2 (+35 xu, 3 sao +15) / Cấp 3 (+55 xu, 3 sao +20)."
+                        } else {
+                            "• Kéo giỏ mây hứng hạt nhựa và cụm hạt rơi từ cây Perler.\n• Ăn Ngôi sao, Đồng hồ thêm giờ, Nam châm và Xu x2 điểm.\n• Né hạt xám đá nứt để giữ tim và chuỗi combo.\n• Thưởng: Cấp 1 (+20 xu) / Cấp 2 (+35 xu) / Cấp 3 (+55 xu) / Cấp 4 (+80 xu)."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = UriiColors.OnSurface,
+                    )
+                    Text(
+                        "Tối đa ${rewards.dailyGameCoinsCap} xu/ngày từ trò chơi (1 xu = 1₫).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = UriiColors.OnSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (rewards.remainingPlays > 0) UriiColors.Primary else UriiColors.OutlineVariant,
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(enabled = rewards.remainingPlays > 0) {
+                        if (hubViewModel.tryConsumePlay()) {
+                            pendingGameIntro = null
+                            mode = target
+                        } else {
+                            onShowMessage("Bạn đã dùng hết ${rewards.maxDailyGamePlays} lượt chơi hôm nay. Quay lại vào ngày mai nhé!")
+                        }
+                    },
+                ) {
+                    Text(
+                        if (rewards.remainingPlays > 0) "Bắt đầu chơi" else "Hết lượt hôm nay",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingGameIntro = null }) {
+                    Text("Đóng", color = UriiColors.OnSurfaceVariant)
+                }
+            },
+        )
+    }
+
     when (mode) {
         ActiveMiniGame.HUB -> {
             Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
-                UriiTopBar("Urii Game", onBack = onBack)
+                UriiTopBar(
+                    title = "Urii Game",
+                    onBack = onBack,
+                    actions = {
+                        IconButton(onClick = {
+                            soundEnabled = !soundEnabled
+                            settingsPrefs.edit().putBoolean("game_sound_enabled", soundEnabled).apply()
+                        }) {
+                            Icon(
+                                if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                contentDescription = "Nhạc nền",
+                                tint = UriiColors.PrimaryDark
+                            )
+                        }
+                    }
+                )
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(UriiSpacing.PageMargin),
@@ -193,34 +322,50 @@ fun UriiGameEntryScreen(
                                     .fillMaxWidth()
                                     .background(UriiGradients.WarmCream),
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(22.dp))
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    // Decorative interactive sticker scene BEHIND content
+                                    Image(
+                                        painter = painterResource(R.drawable.sticker_scene_friends),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .graphicsLayer(alpha = 0.24f),
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(22.dp))
+                                                Text(
+                                                    "${rewards.coins} Xu Urii",
+                                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = UriiColors.PrimaryDark,
+                                                )
+                                            }
                                             Text(
-                                                "${rewards.coins} Xu Urii",
-                                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                                color = UriiColors.PrimaryDark,
+                                                "Quy ước: 1 xu = 1₫",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = UriiColors.OnSurfaceVariant,
+                                            )
+                                            Text(
+                                                "Hôm nay: ${rewards.dailyGameCoinsEarned}/${rewards.dailyGameCoinsCap} xu  |  Lượt chơi: ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = UriiColors.Primary,
                                             )
                                         }
-                                        Text(
-                                            "Quy ước: 1 xu = 1₫ • Hôm nay đã kiếm ${rewards.dailyGameCoinsEarned}/${rewards.dailyGameCoinsCap} xu từ trò chơi",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = UriiColors.OnSurfaceVariant,
+                                        Image(
+                                            painter = painterResource(R.drawable.urii_mascot_wave),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(66.dp, 54.dp),
                                         )
                                     }
-                                    Image(
-                                        painter = painterResource(R.drawable.urii_mascot_wave),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(66.dp, 54.dp),
-                                    )
                                 }
                                 UriiCheckerboardStrip(rows = 1, squareSize = 8.dp, primaryColor = UriiColors.Primary, secondaryColor = UriiColors.Cream)
                             }
@@ -234,22 +379,22 @@ fun UriiGameEntryScreen(
                     item {
                         GameChoiceCard(
                             title = "Lật Thẻ Tìm Cặp",
-                            badge = "Mới • +150–520 xu",
-                            description = "Lật thẻ logo Urii tìm cặp sticker, mascot & hạt ủi đáng yêu. Tính giờ, combo x2, hiệu ứng và âm thanh vui nhộn!",
-                            icon = Icons.Filled.Style,
+                            tags = listOf("Mới", "+20–75 xu", "Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}"),
+                            description = "Lật thẻ logo Urii tìm cặp sticker, mascot đáng yêu. Cấp cao thử thách hơn, thưởng xu lớn hơn.",
+                            iconRes = R.drawable.game_icon_memory,
                             tileBg = UriiColors.SoftProductsTile,
-                            onClick = { mode = ActiveMiniGame.MEMORY_CARDS },
+                            onClick = { pendingGameIntro = ActiveMiniGame.MEMORY_CARDS },
                         )
                     }
 
                     item {
                         GameChoiceCard(
                             title = "Hứng Hạt Nhựa",
-                            badge = "Mới • +140–420 xu",
-                            description = "Hứng hạt nhựa rơi từ cây Perler, ăn sao +50, đồng hồ +10s, nam châm, x2 điểm và né đá nứt!",
-                            icon = Icons.Filled.GridView,
+                            tags = listOf("Hot", "+20–80 xu", "Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}"),
+                            description = "Hứng hạt nhựa rơi từ cây Perler, ăn ngôi sao, đồng hồ, nam châm, xu x2 và né đá nứt.",
+                            iconRes = R.drawable.game_icon_catch,
                             tileBg = UriiColors.Cream,
-                            onClick = { mode = ActiveMiniGame.CATCH_BEADS },
+                            onClick = { pendingGameIntro = ActiveMiniGame.CATCH_BEADS },
                         )
                     }
 
@@ -285,7 +430,7 @@ fun UriiGameEntryScreen(
         ActiveMiniGame.MEMORY_CARDS -> {
             MemoryCardGameScreen(
                 onBack = { mode = ActiveMiniGame.HUB },
-                onAwardCoins = { amount -> hubViewModel.awardGameCoins(amount) },
+                onAwardCoins = { amount -> hubViewModel.awardGameCoins(amount, "Lật Thẻ Tìm Cặp") },
                 onShowMessage = onShowMessage,
             )
         }
@@ -293,7 +438,7 @@ fun UriiGameEntryScreen(
         ActiveMiniGame.CATCH_BEADS -> {
             CatchBeadsGameScreen(
                 onBack = { mode = ActiveMiniGame.HUB },
-                onAwardCoins = { amount -> hubViewModel.awardGameCoins(amount) },
+                onAwardCoins = { amount -> hubViewModel.awardGameCoins(amount, "Hứng Hạt Nhựa") },
                 onShowMessage = onShowMessage,
             )
         }
@@ -303,9 +448,9 @@ fun UriiGameEntryScreen(
 @Composable
 private fun GameChoiceCard(
     title: String,
-    badge: String,
+    tags: List<String>,
     description: String,
-    icon: ImageVector,
+    iconRes: Int,
     tileBg: Color,
     onClick: () -> Unit,
 ) {
@@ -326,15 +471,34 @@ private fun GameChoiceCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(58.dp)
+                    .size(64.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(tileBg),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = UriiColors.Primary, modifier = Modifier.size(28.dp))
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
+                )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                UriiStatusBadge(badge, UriiColors.Cream, UriiColors.PrimaryDark)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    tags.forEachIndexed { idx, tag ->
+                        val bg = when (idx) {
+                            0 -> UriiColors.Primary
+                            1 -> UriiColors.Cream
+                            else -> UriiColors.SurfaceContainer
+                        }
+                        val fg = when (idx) {
+                            0 -> Color.White
+                            1 -> UriiColors.PrimaryDark
+                            else -> UriiColors.OnSurfaceVariant
+                        }
+                        UriiStatusBadge(tag, bg, fg)
+                    }
+                }
                 Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
             }

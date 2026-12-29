@@ -7,7 +7,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,12 +30,8 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val appSettings by settingsStore.settings.collectAsStateWithLifecycle()
-            val systemDark = isSystemInDarkTheme()
-            val useDarkTheme = when (appSettings.themeMode) {
-                "dark" -> true
-                "light" -> false
-                else -> systemDark
-            }
+            val useDarkTheme = appSettings.themeMode == "dark"
+            com.urii.app.core.designsystem.UriiStrings.language = appSettings.language
             SideEffect {
                 val style = if (useDarkTheme) {
                     SystemBarStyle.dark(Color.TRANSPARENT)

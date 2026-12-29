@@ -55,13 +55,25 @@ fun VoucherTicketCard(
     voucher: VoucherDto,
     badgeLabel: String? = null,
     isUsed: Boolean = false,
+    isClaimed: Boolean = false,
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = if (isUsed) UriiColors.SurfaceContainer else UriiColors.SurfaceCard
-    val accentBg = if (isUsed) UriiColors.OutlineVariant else UriiColors.Primary
+    val bgColor = when {
+        isUsed -> UriiColors.SurfaceContainer
+        isClaimed -> UriiColors.SurfaceCard
+        else -> UriiColors.HeroCream
+    }
+    val stubBrush = when {
+        isUsed -> null
+        isClaimed -> UriiGradients.BrandRed
+        else -> androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(Color(0xFFD98200), Color(0xFFB55C00))
+        )
+    }
+    val accentBg = UriiColors.OutlineVariant
     val notchColor = MaterialTheme.colorScheme.background
 
     val headlineValue = when {
@@ -80,46 +92,46 @@ fun VoucherTicketCard(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(bgColor)
             .clickable(onClick = onClick)
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            // Left colored ticket stub
+            // Left colored ticket stub (compact height)
             Box(
                 modifier = Modifier
-                    .width(86.dp)
+                    .width(74.dp)
                     .fillMaxHeight()
                     .then(
-                        if (isUsed) Modifier.background(accentBg)
-                        else Modifier.background(UriiGradients.BrandRed)
+                        if (stubBrush != null) Modifier.background(stubBrush)
+                        else Modifier.background(accentBg)
                     )
-                    .padding(vertical = 12.dp, horizontal = 6.dp),
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(stubIcon, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(18.dp))
+                    Icon(stubIcon, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(16.dp))
                     Text(
                         text = headlineValue,
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Black,
-                            fontSize = 15.sp,
-                            lineHeight = 17.sp
+                            fontSize = 13.sp,
+                            lineHeight = 14.sp
                         ),
                         color = Color.White
                     )
                 }
             }
 
-            // Right content body
+            // Right content body (compact padding)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 16.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(start = 13.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -128,7 +140,7 @@ fun VoucherTicketCard(
                 ) {
                     Text(
                         text = voucher.name.ifBlank { voucher.code },
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                         color = if (isUsed) UriiColors.OnSurfaceVariant else UriiColors.PrimaryDark,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -137,7 +149,7 @@ fun VoucherTicketCard(
                     if (actionLabel != null && onActionClick != null) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = UriiColors.Primary,
+                            color = Color(0xFFC96F00),
                             modifier = Modifier
                                 .padding(start = 6.dp)
                                 .clip(RoundedCornerShape(999.dp))
@@ -145,9 +157,9 @@ fun VoucherTicketCard(
                         ) {
                             Text(
                                 actionLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
                                 color = Color.White,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
                             )
                         }
                     } else if (badgeLabel != null) {
@@ -158,50 +170,46 @@ fun VoucherTicketCard(
                         )
                     }
                 }
-                Text(
-                    text = "Mã: ${voucher.code}",
-                    style = UriiMonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                    color = UriiColors.Primary
-                )
-                Text(
-                    text = voucher.description?.takeIf { it.isNotBlank() }
-                        ?: "Đơn tối thiểu ${CurrencyFormatter.formatVnd(voucher.minOrder)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = UriiColors.OnSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "Chạm để xem chi tiết & điều kiện áp dụng",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = UriiColors.Primary.copy(alpha = 0.78f)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Mã: ${voucher.code}",
+                        style = UriiMonoStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                        color = if (isUsed) UriiColors.OnSurfaceVariant else if (isClaimed) UriiColors.Primary else Color(0xFFB55C00)
+                    )
+                    Text(
+                        text = "Đơn từ ${CurrencyFormatter.formatVnd(voucher.minOrder)}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = UriiColors.OnSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
-        // Perforated ticket notches + dashed tear line + outer border
+        // Perforated ticket notches + dashed tear line
         Canvas(modifier = Modifier.matchParentSize()) {
-            val stubX = 86.dp.toPx()
-            val notchR = 9.dp.toPx()
+            val stubX = 74.dp.toPx()
+            val notchR = 7.dp.toPx()
             val borderStroke = Stroke(width = 1.dp.toPx())
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
 
-            // Vertical dashed tear line between stub and body
             drawLine(
-                color = if (isUsed) Color(0xFFB5A5A2) else UriiColors.SoftTaglineBorder,
-                start = Offset(stubX, notchR + 4f),
-                end = Offset(stubX, size.height - notchR - 4f),
-                strokeWidth = 1.5.dp.toPx(),
+                color = if (isUsed) Color(0xFFB5A5A2) else if (isClaimed) UriiColors.SoftTaglineBorder else Color(0xFFE0B46E),
+                start = Offset(stubX, notchR + 3f),
+                end = Offset(stubX, size.height - notchR - 3f),
+                strokeWidth = 1.3.dp.toPx(),
                 pathEffect = dashEffect
             )
 
-            // Top & bottom circular notches at the tear line
             drawCircle(color = notchColor, radius = notchR, center = Offset(stubX, 0f))
             drawCircle(color = notchColor, radius = notchR, center = Offset(stubX, size.height))
 
-            // Subtle ticket outline arcs around notches
             drawArc(
-                color = UriiColors.SoftCardBorder,
+                color = if (isClaimed) UriiColors.SoftCardBorder else Color(0xFFE0B46E),
                 startAngle = 0f,
                 sweepAngle = 180f,
                 useCenter = false,
@@ -210,7 +218,7 @@ fun VoucherTicketCard(
                 style = borderStroke
             )
             drawArc(
-                color = UriiColors.SoftCardBorder,
+                color = if (isClaimed) UriiColors.SoftCardBorder else Color(0xFFE0B46E),
                 startAngle = 180f,
                 sweepAngle = 180f,
                 useCenter = false,

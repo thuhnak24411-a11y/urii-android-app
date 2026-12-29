@@ -173,10 +173,15 @@ exports.getMyReviews = async (req, res) => {
     const productIds = [...new Set(reviews.map((review) => review.productId))];
     const products = await Product.find({ id: { $in: productIds } }).select('id name image slug').lean();
     const productsById = new Map(products.map((product) => [product.id, product]));
-    res.json(reviews.map((review) => ({
-      ...review,
-      product: productsById.get(review.productId) || null
-    })));
+    res.json(reviews.map((review) => {
+      const prod = productsById.get(review.productId) || null;
+      return {
+        ...review,
+        product: prod,
+        productName: review.productName || prod?.name || review.productId,
+        productImage: review.productImage || prod?.image || null
+      };
+    }));
   } catch (error) {
     console.error('Lỗi tải đánh giá của tôi:', error);
     res.status(500).json({ message: 'Không thể tải đánh giá của bạn.' });
