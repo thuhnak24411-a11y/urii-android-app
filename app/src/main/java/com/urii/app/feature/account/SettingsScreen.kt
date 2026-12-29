@@ -250,30 +250,30 @@ fun SettingsScreen(
             }
 
             // Notifications
-            SettingsSectionCard(title = "Thông báo", icon = Icons.Filled.NotificationsActive) {
+            SettingsSectionCard(title = com.urii.app.core.designsystem.UriiStrings.t("Thông báo", "Notifications"), icon = Icons.Filled.NotificationsActive) {
                 SettingsToggleRow(
-                    label = "Cập nhật đơn hàng & vận chuyển",
+                    label = com.urii.app.core.designsystem.UriiStrings.t("Cập nhật đơn hàng & vận chuyển", "Order & shipping updates"),
                     checked = settings.notifOrders,
                     onCheckedChange = { viewModel.settingsStore.setNotifOrders(it); viewModel.syncSettingsToBackend() }
                 )
                 HorizontalDivider(color = UriiColors.OutlineVariant.copy(alpha = 0.6f))
                 SettingsToggleRow(
-                    label = "Khuyến mãi & Voucher mới",
+                    label = com.urii.app.core.designsystem.UriiStrings.t("Khuyến mãi & Voucher mới", "Promotions & new vouchers"),
                     checked = settings.notifPromo,
                     onCheckedChange = { viewModel.settingsStore.setNotifPromo(it); viewModel.syncSettingsToBackend() }
                 )
                 HorizontalDivider(color = UriiColors.OutlineVariant.copy(alpha = 0.6f))
                 SettingsToggleRow(
-                    label = "Tương tác cộng đồng Blog",
+                    label = com.urii.app.core.designsystem.UriiStrings.t("Tương tác cộng đồng Blog", "Community blog activity"),
                     checked = settings.notifCommunity,
                     onCheckedChange = { viewModel.settingsStore.setNotifCommunity(it); viewModel.syncSettingsToBackend() }
                 )
             }
 
             // Experience & Storage
-            SettingsSectionCard(title = "Trải nghiệm & Bộ nhớ", icon = Icons.AutoMirrored.Filled.VolumeUp) {
+            SettingsSectionCard(title = com.urii.app.core.designsystem.UriiStrings.t("Trải nghiệm & Bộ nhớ", "Experience & Storage"), icon = Icons.AutoMirrored.Filled.VolumeUp) {
                 SettingsToggleRow(
-                    label = "Âm thanh trò chơi Urii Game",
+                    label = com.urii.app.core.designsystem.UriiStrings.t("Âm thanh trò chơi Urii Game", "Urii Game sound & music"),
                     checked = settings.gameSoundEnabled,
                     onCheckedChange = { viewModel.settingsStore.setGameSoundEnabled(it); viewModel.syncSettingsToBackend() }
                 )
@@ -288,17 +288,17 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Filled.CleaningServices, null, tint = UriiColors.Primary, modifier = Modifier.size(20.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Xóa bộ nhớ đệm", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
-                        Text("Giúp giải phóng dung lượng ảnh & dữ liệu tạm", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(com.urii.app.core.designsystem.UriiStrings.t("Xóa bộ nhớ đệm", "Clear cache"), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
+                        Text(com.urii.app.core.designsystem.UriiStrings.t("Giúp giải phóng dung lượng ảnh & dữ liệu tạm", "Free up cached images & temp data"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
             // App info & Danger zone
-            SettingsSectionCard(title = "Thông tin ứng dụng", icon = Icons.Filled.Info) {
+            SettingsSectionCard(title = com.urii.app.core.designsystem.UriiStrings.t("Thông tin ứng dụng", "App Information"), icon = Icons.Filled.Info) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Phiên bản", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(com.urii.app.core.designsystem.UriiStrings.t("Phiên bản", "Version"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Urii Shopping v$versionName", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
                 }
             }
@@ -319,9 +319,9 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Filled.DeleteForever, null, tint = UriiColors.Error, modifier = Modifier.size(22.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Xóa tài khoản", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.Error)
+                        Text(com.urii.app.core.designsystem.UriiStrings.t("Xóa tài khoản", "Delete Account"), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.Error)
                         Text(
-                            "Gửi yêu cầu xóa vĩnh viễn dữ liệu cá nhân theo chính sách",
+                            com.urii.app.core.designsystem.UriiStrings.t("Gửi yêu cầu xóa vĩnh viễn dữ liệu cá nhân theo chính sách", "Request permanent deletion of personal data"),
                             style = MaterialTheme.typography.bodySmall,
                             color = UriiColors.OnErrorContainer
                         )

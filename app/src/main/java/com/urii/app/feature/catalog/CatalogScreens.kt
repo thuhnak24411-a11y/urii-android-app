@@ -329,7 +329,7 @@ fun ProductListScreen(
             containerColor = UriiColors.SurfaceCard,
             title = {
                 Text(
-                    "Bộ lọc sản phẩm",
+                    com.urii.app.core.designsystem.UriiStrings.t("Bộ lọc sản phẩm", "Filter Products"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                     color = UriiColors.PrimaryDark
                 )
@@ -340,16 +340,16 @@ fun ProductListScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     if (!favoritesOnly && state.categories.isNotEmpty()) {
-                        Text("Danh mục", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                        Text(com.urii.app.core.designsystem.UriiStrings.t("Danh mục", "Category"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterPill("Tất cả", draftCat == null) { draftCat = null }
+                            FilterPill(com.urii.app.core.designsystem.UriiStrings.t("Tất cả", "All"), draftCat == null) { draftCat = null }
                             state.categories.forEach { cat ->
                                 FilterPill(cat.name, draftCat == cat.id) { draftCat = cat.id }
                             }
                         }
                     }
 
-                    Text("Đánh giá", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                    Text(com.urii.app.core.designsystem.UriiStrings.t("Đánh giá", "Rating"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         RatingFilter.entries.forEach { rf ->
                             FilterPill(rf.label, draftRating == rf, activeBg = UriiColors.Cream, activeFg = UriiColors.OnCream) {
@@ -358,14 +358,14 @@ fun ProductListScreen(
                         }
                     }
 
-                    Text("Khoảng giá", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                    Text(com.urii.app.core.designsystem.UriiStrings.t("Khoảng giá", "Price Range"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PriceRangeFilter.entries.forEach { pr ->
                             FilterPill(pr.label, draftPrice == pr) { draftPrice = pr }
                         }
                     }
 
-                    Text("Sắp xếp", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                    Text(com.urii.app.core.designsystem.UriiStrings.t("Sắp xếp", "Sort by"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProductSort.entries.forEach { s ->
                             FilterPill(s.label, draftSort == s, activeBg = UriiColors.Cream, activeFg = UriiColors.OnCream) {
@@ -419,7 +419,7 @@ fun ProductListScreen(
                 placeholder = {
                     Text(
                         "Tìm sản phẩm...",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                         color = UriiColors.OnSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -465,7 +465,8 @@ fun ProductListScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = if (activeFilterCount > 0) "Lọc ($activeFilterCount)" else "Lọc",
+                        text = if (activeFilterCount > 0) "${com.urii.app.core.designsystem.UriiStrings.t("Lọc", "Filter")} ($activeFilterCount)"
+                        else com.urii.app.core.designsystem.UriiStrings.t("Lọc", "Filter"),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = if (activeFilterCount > 0) UriiColors.OnPrimary else UriiColors.PrimaryDark
                     )
@@ -733,8 +734,8 @@ fun ProductDetailScreen(
                     ) {
                         Icon(Icons.Filled.Search, null, tint = UriiColors.OnSurfaceVariant, modifier = Modifier.size(18.dp))
                         Text(
-                            "Tìm sản phẩm Urii...",
-                            style = MaterialTheme.typography.bodySmall,
+                            com.urii.app.core.designsystem.UriiStrings.t("Tìm sản phẩm Urii...", "Search Urii products..."),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                             color = UriiColors.OnSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1127,7 +1128,7 @@ fun ProductDetailScreen(
                         if (state.similarProducts.isNotEmpty()) {
                             HorizontalDivider(color = UriiColors.OutlineVariant)
                             Text(
-                                "Sản phẩm tương tự",
+                                com.urii.app.core.designsystem.UriiStrings.t("Sản phẩm tương tự", "Similar Products"),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                 color = UriiColors.PrimaryDark
                             )
@@ -1221,7 +1222,7 @@ fun ProductDetailScreen(
                                 tint = if (availableStock > 0) UriiColors.Primary else UriiColors.OnSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
                             )
-                            Text("Thêm giỏ", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = UriiColors.OnSurfaceVariant)
+                            Text(com.urii.app.core.designsystem.UriiStrings.t("Thêm giỏ", "Add"), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = UriiColors.OnSurfaceVariant)
                         }
                         Box(
                             modifier = Modifier
@@ -1244,7 +1245,9 @@ fun ProductDetailScreen(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    if (state.adding) "Đang xử lý..." else if (availableStock > 0) "Mua ngay" else "Tạm hết hàng",
+                                    if (state.adding) com.urii.app.core.designsystem.UriiStrings.t("Đang xử lý...", "Processing...")
+                                    else if (availableStock > 0) com.urii.app.core.designsystem.UriiStrings.t("Mua ngay", "Buy Now")
+                                    else com.urii.app.core.designsystem.UriiStrings.t("Tạm hết hàng", "Sold Out"),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                                     color = Color.White
                                 )

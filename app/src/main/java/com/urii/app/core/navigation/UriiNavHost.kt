@@ -115,9 +115,21 @@ fun UriiNavHost(
     var showGuestAuthSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val toastTone = remember {
+        runCatching {
+            android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 55)
+        }.getOrNull()
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { runCatching { toastTone?.release() } }
+    }
 
     val showMessage: (String) -> Unit = { msg ->
-        scope.launch { snackbarHostState.showSnackbar(msg) }
+        runCatching { toastTone?.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 120) }
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(msg)
+        }
     }
     val requireAuth: () -> Unit = { showGuestAuthSheet = true }
 
@@ -163,7 +175,52 @@ fun UriiNavHost(
 
     Scaffold(
         containerColor = UriiColors.Surface,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFFFCF3),
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(1.2.dp, UriiColors.Primary.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .fillMaxWidth()
+                ) {
+                    androidx.compose.foundation.layout.Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(UriiColors.Primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("!", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            }
+                            Text(
+                                text = data.visuals.message,
+                                color = Color(0xFF3E1A1E),
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        com.urii.app.core.designsystem.UriiCheckerboardStrip(
+                            rows = 1,
+                            squareSize = 7.dp,
+                            primaryColor = UriiColors.Primary,
+                            secondaryColor = Color(0xFFFFF0C2)
+                        )
+                    }
+                }
+            }
+        },
         floatingActionButton = {
             if (showChatFab) {
                 UriiChatbotFab(
@@ -503,7 +560,11 @@ fun UriiNavHost(
                 VouchersScreen(onBack = { navController.popBackStack() }, onShowMessage = showMessage)
             }
             composable<UriiRoute.MyReviews> {
-                MyReviewsScreen(onBack = { navController.popBackStack() }, onShowMessage = showMessage)
+                MyReviewsScreen(
+                    onBack = { navController.popBackStack() },
+                    onShowMessage = showMessage,
+                    onOpenOrderDetail = { orderId -> navController.navigate(UriiRoute.OrderDetail(orderId)) }
+                )
             }
             composable<UriiRoute.Notifications> {
                 NotificationsScreen(

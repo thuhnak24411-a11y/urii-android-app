@@ -96,6 +96,30 @@ class UriiSettingsStore @Inject constructor(
         return next
     }
 
+    fun recentSearches(): List<String> {
+        val raw = prefs.getString(KEY_RECENT_SEARCHES, "").orEmpty()
+        return raw.split("\n").map { it.trim() }.filter { it.isNotBlank() }
+    }
+
+    fun addRecentSearch(query: String): List<String> {
+        val clean = query.trim()
+        if (clean.isEmpty()) return recentSearches()
+        val updated = (listOf(clean) + recentSearches().filterNot { it.equals(clean, ignoreCase = true) }).take(8)
+        prefs.edit(commit = true) { putString(KEY_RECENT_SEARCHES, updated.joinToString("\n")) }
+        return updated
+    }
+
+    fun removeRecentSearch(query: String): List<String> {
+        val updated = recentSearches().filterNot { it.equals(query.trim(), ignoreCase = true) }
+        prefs.edit(commit = true) { putString(KEY_RECENT_SEARCHES, updated.joinToString("\n")) }
+        return updated
+    }
+
+    fun clearRecentSearches(): List<String> {
+        prefs.edit(commit = true) { remove(KEY_RECENT_SEARCHES) }
+        return emptyList()
+    }
+
     fun clearAppCache(): Long {
         var bytes = 0L
         runCatching {
@@ -118,5 +142,6 @@ class UriiSettingsStore @Inject constructor(
         private const val KEY_NOTIF_PROMO = "notif_promo"
         private const val KEY_NOTIF_COMMUNITY = "notif_community"
         private const val KEY_GAME_SOUND = "game_sound_enabled"
+        private const val KEY_RECENT_SEARCHES = "recent_searches"
     }
 }

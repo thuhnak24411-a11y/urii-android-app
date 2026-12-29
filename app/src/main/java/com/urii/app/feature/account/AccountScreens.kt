@@ -39,7 +39,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RateReview
@@ -226,40 +225,42 @@ fun AccountHubScreen(
                         .fillMaxWidth()
                         .background(UriiGradients.WarmCream)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = UriiColors.SurfaceCard,
-                            border = BorderStroke(2.dp, UriiColors.SurfaceCard),
-                            shadowElevation = 2.dp,
-                            modifier = Modifier.size(60.dp)
-                        ) {
-                            AsyncImage(
-                                model = ImageUrlResolver.resolve(user?.avatar),
-                                contentDescription = user?.name,
-                                error = painterResource(R.drawable.img_avatar_default),
-                                placeholder = painterResource(R.drawable.img_avatar_default),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(CircleShape)
-                            )
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(user?.name ?: "Thành viên Urii", style = MaterialTheme.typography.titleLarge, color = UriiColors.PrimaryDark)
-                            Text(user?.email.orEmpty(), style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
-                            Text("Xem & sửa hồ sơ →", style = MaterialTheme.typography.labelSmall, color = UriiColors.Primary)
-                        }
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         Image(
-                            painter = painterResource(R.drawable.sticker_girl_red),
+                            painter = painterResource(R.drawable.bg_character_4),
                             contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(54.dp)
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize().graphicsLayer(alpha = 0.24f)
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = UriiColors.SurfaceCard,
+                                border = BorderStroke(2.dp, UriiColors.SurfaceCard),
+                                shadowElevation = 2.dp,
+                                modifier = Modifier.size(60.dp)
+                            ) {
+                                AsyncImage(
+                                    model = ImageUrlResolver.resolve(user?.avatar),
+                                    contentDescription = user?.name,
+                                    error = painterResource(R.drawable.img_avatar_default),
+                                    placeholder = painterResource(R.drawable.img_avatar_default),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(user?.name ?: UriiStrings.t("Thành viên Urii", "Urii Member"), style = MaterialTheme.typography.titleLarge, color = UriiColors.PrimaryDark)
+                                Text(user?.email.orEmpty(), style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                Text(UriiStrings.t("Xem & sửa hồ sơ →", "View & edit profile →"), style = MaterialTheme.typography.labelSmall, color = UriiColors.Primary)
+                            }
+                        }
                     }
                     UriiCheckerboardStrip(
                         rows = 1,
@@ -296,7 +297,11 @@ fun AccountHubScreen(
                             modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(28.dp))
+                                Image(
+                                    painter = painterResource(R.drawable.ic_urii_coin),
+                                    contentDescription = "Xu Urii",
+                                    modifier = Modifier.size(30.dp)
+                                )
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1395,7 +1400,12 @@ fun VouchersScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMode
 }
 
 @Composable
-fun MyReviewsScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewModel: AccountViewModel = hiltViewModel()) {
+fun MyReviewsScreen(
+    onBack: () -> Unit,
+    onShowMessage: (String) -> Unit,
+    onOpenOrderDetail: (String) -> Unit = {},
+    viewModel: AccountViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var reviewing by remember { mutableStateOf<EligibleReviewOrderDto?>(null) }
     var selectedReview by remember { mutableStateOf<ReviewDto?>(null) }
@@ -1407,13 +1417,25 @@ fun MyReviewsScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMod
         if (state.loading) UriiLoadingView()
         else LazyColumn(contentPadding = PaddingValues(UriiSpacing.PageMargin), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.eligibleOrders.isNotEmpty()) {
-                item { Text("Sản phẩm đã mua chờ đánh giá (${state.eligibleOrders.size})", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface) }
+                item {
+                    Text(
+                        UriiStrings.t(
+                            "Sản phẩm đã mua chờ đánh giá (${state.eligibleOrders.size})",
+                            "Pending reviews (${state.eligibleOrders.size})"
+                        ),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 itemsIndexed(state.eligibleOrders, key = { idx, it -> "e_${idx}_${it.orderId}_${it.productId}_${it.variantName.orEmpty()}" }) { _, e ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = UriiColors.Cream,
                         border = BorderStroke(0.9.dp, UriiColors.SoftTaglineBorder),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onOpenOrderDetail(e.orderId) }
                     ) {
                         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             AsyncImage(
@@ -1436,7 +1458,13 @@ fun MyReviewsScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewMod
                     }
                 }
             }
-            item { Text("Đã đánh giá (${state.myReviews.size})", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface) }
+            item {
+                Text(
+                    UriiStrings.t("Đã đánh giá (${state.myReviews.size})", "Reviewed (${state.myReviews.size})"),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
             if (state.myReviews.isEmpty()) item { UriiEmptyView("Bạn chưa có đánh giá nào.") }
             items(state.myReviews, key = { it.id }) { r ->
                 Surface(

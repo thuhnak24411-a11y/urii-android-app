@@ -695,6 +695,56 @@ fun BlogDetailScreen(
                     }
                 }
 
+                // Interaction summary row directly beneath cover image (Views • Likes • Comments)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = UriiColors.HeroCream,
+                    border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Outlined.Visibility, null, tint = UriiColors.PrimaryDark, modifier = Modifier.size(17.dp))
+                            Text("${blog.views}", style = MaterialTheme.typography.labelLarge, color = UriiColors.PrimaryDark)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.clickable { viewModel.toggleLike(blog.id, onNeedAuth) }
+                        ) {
+                            Icon(
+                                if (isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                null,
+                                tint = UriiColors.Primary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text("${blog.likes}", style = MaterialTheme.typography.labelLarge, color = UriiColors.Primary)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.clickable { showLikesPopup = true }
+                        ) {
+                            Icon(Icons.Outlined.ChatBubbleOutline, null, tint = UriiColors.PrimaryDark, modifier = Modifier.size(16.dp))
+                            Text("${state.comments.size} • Chi tiết", style = MaterialTheme.typography.labelMedium, color = UriiColors.PrimaryDark)
+                        }
+                    }
+                }
+                if (showLikesPopup) {
+                    LaunchedEffect(blog.id) { viewModel.loadLikers(blog.id) }
+                    BlogInteractionsDialog(
+                        blog = blog,
+                        comments = state.comments,
+                        likers = state.likers,
+                        isLikedByMe = isLiked,
+                        onDismiss = { showLikesPopup = false }
+                    )
+                }
+
                 blog.category?.let { UriiStatusBadge(it, UriiColors.Cream, UriiColors.PrimaryDark) }
                 Text(blog.title, style = MaterialTheme.typography.headlineMedium, color = UriiColors.PrimaryDark)
 
@@ -1072,79 +1122,182 @@ private fun BlogMemberProfileDialog(
     posts: List<BlogDto>,
     onDismiss: () -> Unit
 ) {
-    androidx.compose.material3.AlertDialog(
+    val joinedLabel = remember(posts) {
+        posts.mapNotNull { it.date?.take(10)?.takeIf(String::isNotBlank) }.minOrNull()
+    }
+    val totalViews = remember(posts) { posts.sumOf { it.views } }
+    val totalLikes = remember(posts) { posts.sumOf { it.likes } }
+
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = UriiColors.SurfaceCard,
-        shape = RoundedCornerShape(22.dp),
-        title = null,
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = UriiColors.SurfaceCard,
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 32.dp)
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(modifier = Modifier.fillMaxWidth().height(92.dp)) {
+                // Cover banner + overlapping circular avatar
+                Box(modifier = Modifier.fillMaxWidth().height(144.dp)) {
+                    Image(
+                        painter = painterResource(R.drawable.bg_character_4),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(106.dp)
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(com.urii.app.core.designsystem.UriiGradients.BrandRed)
+                            .height(106.dp)
+                            .background(Color.Black.copy(alpha = 0.14f))
                     )
                     Surface(
                         shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.45f),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onDismiss)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Close, "Đóng", tint = Color.White, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
                         color = UriiColors.SurfaceCard,
-                        border = BorderStroke(3.dp, UriiColors.SurfaceCard),
-                        shadowElevation = 3.dp,
-                        modifier = Modifier.align(Alignment.BottomCenter).size(64.dp)
+                        border = BorderStroke(3.5.dp, UriiColors.SurfaceCard),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.align(Alignment.BottomCenter).size(76.dp)
                     ) {
-                        UserAvatar(avatarUrl = avatarUrl, size = 64.dp)
+                        UserAvatar(avatarUrl = avatarUrl, size = 76.dp)
                     }
                 }
-                Text(name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
-                UriiStatusBadge("Thành viên cộng đồng Urii", UriiColors.Cream, UriiColors.PrimaryDark)
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = UriiColors.HeroCream,
-                    border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
-                    modifier = Modifier.fillMaxWidth()
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${posts.size}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.Primary)
-                            Text("Bài viết", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${posts.sumOf { it.likes }}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.Primary)
-                            Text("Lượt thích", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
+                    Text(name, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        UriiStatusBadge("Thành viên Urii", UriiColors.Cream, UriiColors.PrimaryDark)
+                        if (joinedLabel != null) {
+                            UriiStatusBadge("Tham gia từ $joinedLabel", UriiColors.SurfaceContainer, UriiColors.OnSurfaceVariant)
                         }
                     }
-                }
-                if (posts.isNotEmpty()) {
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Bài viết gần đây", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
-                        posts.take(3).forEach { p ->
-                            Surface(shape = RoundedCornerShape(10.dp), color = UriiColors.SurfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                                Text(p.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
+
+                    // Bio card
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = UriiColors.SurfaceContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Tiểu sử", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
+                            Text(
+                                if (posts.isNotEmpty())
+                                    "Đam mê sáng tạo hạt nhựa ủi Perler Beads & chia sẻ kinh nghiệm DIY tại cộng đồng Urii."
+                                else
+                                    "Thành viên tích cực tương tác và bình luận tại cộng đồng sáng tạo Urii Handmade.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Social stats row
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = UriiColors.HeroCream,
+                        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("${posts.size}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.Primary)
+                                Text("Bài viết", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("$totalLikes", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.Primary)
+                                Text("Lượt thích", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("$totalViews", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                                Text("Lượt xem", style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
                             }
                         }
                     }
-                } else {
-                    Text(
-                        "Thành viên tích cực bình luận & chia sẻ tại cộng đồng Urii Handmade.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = UriiColors.OnSurfaceVariant
-                    )
+
+                    // Published posts list with cover thumbnails
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Bài viết đã đăng (${posts.size})",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = UriiColors.PrimaryDark
+                        )
+                        if (posts.isEmpty()) {
+                            Text(
+                                "Thành viên này chưa đăng bài viết công khai nào.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = UriiColors.OnSurfaceVariant
+                            )
+                        } else {
+                            posts.take(5).forEach { p ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = UriiColors.SurfaceContainer,
+                                    border = BorderStroke(0.7.dp, UriiColors.SoftCardBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        Modifier.padding(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        AsyncImage(
+                                            model = ImageUrlResolver.resolve(p.image ?: p.thumbnail),
+                                            contentDescription = p.title,
+                                            error = painterResource(R.drawable.urii_logo_mark),
+                                            placeholder = painterResource(R.drawable.urii_logo_mark),
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(UriiColors.HeroCream)
+                                        )
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(p.title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                listOfNotNull(p.category, p.date?.take(10)).joinToString(" • "),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                color = UriiColors.OnSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                        Text("Đóng", color = UriiColors.Primary, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Đóng", color = UriiColors.Primary, fontWeight = FontWeight.Bold) }
         }
-    )
+    }
 }
 
 @Composable

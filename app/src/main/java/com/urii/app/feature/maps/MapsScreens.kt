@@ -504,8 +504,8 @@ fun MapDetailScreen(
                     ) {
                         Icon(Icons.Filled.Search, null, tint = UriiColors.OnSurfaceVariant, modifier = Modifier.size(18.dp))
                         Text(
-                            "Tìm mẫu map khác...",
-                            style = MaterialTheme.typography.bodySmall,
+                            com.urii.app.core.designsystem.UriiStrings.t("Tìm mẫu map khác...", "Search other maps..."),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                             color = UriiColors.OnSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -579,7 +579,7 @@ fun MapDetailScreen(
                     Text(map.description, style = MaterialTheme.typography.bodyMedium, color = UriiColors.OnSurfaceVariant)
                 }
 
-                // In-app PDF-style guide button
+                // Simple "Xem hướng dẫn" button
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = UriiColors.Cream,
@@ -590,24 +590,17 @@ fun MapDetailScreen(
                         .clickable { showGuideModal = true }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.MenuBook, null, tint = UriiColors.Primary, modifier = Modifier.size(22.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Xem hướng dẫn chi tiết (Dạng tài liệu)",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                color = UriiColors.PrimaryDark
-                            )
-                            Text(
-                                "Xem trực tiếp trên ứng dụng — không cần tải PDF",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = UriiColors.OnCream
-                            )
-                        }
-                        Icon(Icons.Filled.PictureAsPdf, null, tint = UriiColors.Primary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, null, tint = UriiColors.Primary, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            com.urii.app.core.designsystem.UriiStrings.t("Xem hướng dẫn", "View Guide"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = UriiColors.PrimaryDark
+                        )
                     }
                 }
 
@@ -1109,6 +1102,9 @@ private fun InAppMapGuideDialog(
     estTime: String,
     onDismiss: () -> Unit
 ) {
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 4 })
+    val scope = rememberCoroutineScope()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1120,24 +1116,24 @@ private fun InAppMapGuideDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 28.dp)
-                .heightIn(max = 720.dp)
+                .heightIn(max = 680.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // PDF-style cream brand header
+                // Brand cream header + checkerboard
                 Column(modifier = Modifier.fillMaxWidth().background(UriiGradients.WarmCream)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
                             Text(
-                                "URII SHOPPING — Ủi cả thế giới",
+                                "Hướng dẫn xếp hạt Urii",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = UriiColors.PrimaryDark
                             )
                             Text(
-                                "Tài liệu hướng dẫn xếp hạt trực tiếp",
+                                "Trang ${pagerState.currentPage + 1} / 4 • Vuốt để chuyển bước",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = UriiColors.OnSurfaceVariant
                             )
@@ -1149,60 +1145,135 @@ private fun InAppMapGuideDialog(
                     UriiCheckerboardStrip(rows = 1, squareSize = 8.dp, primaryColor = UriiColors.Primary, secondaryColor = UriiColors.Cream)
                 }
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        map.mapName,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = UriiColors.PrimaryDark
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = UriiColors.HeroCream,
-                        border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
-                        modifier = Modifier.fillMaxWidth()
+                androidx.compose.foundation.pager.HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                ) { page ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        AsyncImage(
-                            model = ImageUrlResolver.resolve(map.mainImage),
-                            contentDescription = map.mapName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxWidth().height(210.dp).padding(8.dp)
-                        )
+                        when (page) {
+                            0 -> {
+                                Text(
+                                    map.mapName,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = UriiColors.PrimaryDark
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = UriiColors.HeroCream,
+                                    border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    AsyncImage(
+                                        model = ImageUrlResolver.resolve(map.mainImage),
+                                        contentDescription = map.mapName,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxWidth().height(210.dp).padding(8.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = UriiColors.SurfaceContainer,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        MapReqRow("Độ khó:", map.difficulty ?: "Cơ bản")
+                                        MapReqRow("Bàn ủi hạt (Pegboard):", map.gridSize ?: "32 x 32 ô")
+                                        MapReqRow("Số lượng hạt dự kiến:", if (map.totalBeads > 0) "${map.totalBeads} hạt" else "Khoảng 200–300 hạt")
+                                        MapReqRow("Loại hạt gợi ý:", map.beadType ?: "Perler / Artkal 2.6mm–5mm")
+                                        MapReqRow("Thời gian thực hiện:", estTime)
+                                    }
+                                }
+                            }
+                            1 -> {
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(com.urii.app.R.drawable.guide_step_1),
+                                    contentDescription = "Bước 1: Chuẩn bị",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(14.dp))
+                                )
+                                MapStepItem(
+                                    1,
+                                    "Chuẩn bị bảng pegboard và nguyên liệu",
+                                    "Sắp xếp sẵn khay phân loại màu, bảng pegboard ${map.gridSize ?: "32 x 32 ô"}, giấy nến chịu nhiệt và nhíp gắp trước khi bắt đầu.",
+                                    "Dùng khay chia ngăn giúp nhặt màu nhanh và không bị rơi vãi hạt."
+                                )
+                            }
+                            2 -> {
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(com.urii.app.R.drawable.guide_step_2),
+                                    contentDescription = "Bước 2: Xếp hạt",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(14.dp))
+                                )
+                                MapStepItem(
+                                    2,
+                                    "Xếp đường viền ngoài & đi màu bên trong",
+                                    "Định hình khung ngoài trước rồi đi dần các mảng màu lớn và chi tiết nhỏ (mắt, má hồng, điểm sáng).",
+                                    "Kiểm tra lại từng hàng trên bảng so với ảnh mẫu trước khi đặt giấy nến ủi."
+                                )
+                            }
+                            else -> {
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(com.urii.app.R.drawable.guide_step_3),
+                                    contentDescription = "Bước 3: Ủi & ép phẳng",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(14.dp))
+                                )
+                                MapStepItem(
+                                    3,
+                                    "Ủi chảy đều & ép phẳng thành phẩm",
+                                    "Phủ giấy nến lên mặt hạt, chỉnh bàn ủi khô (không bật hơi nước) mức Cotton/Wool và ủi tròn đều tay 10–20 giây mỗi mặt.",
+                                    "Đặt vật phẳng nặng (như quyển sách dày) lên trên khi vừa ủi xong để tác phẩm phẳng đẹp."
+                                )
+                            }
+                        }
                     }
+                }
 
-                    // Specs block like PDF sheet
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = UriiColors.SurfaceContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            MapReqRow("Độ khó:", map.difficulty ?: "Cơ bản")
-                            MapReqRow("Bàn ủi hạt (Pegboard):", map.gridSize ?: "32 x 32 ô")
-                            MapReqRow("Số lượng hạt dự kiến:", if (map.totalBeads > 0) "${map.totalBeads} hạt" else "Khoảng 200–300 hạt")
-                            MapReqRow("Loại hạt gợi ý:", map.beadType ?: "Perler / Artkal 2.6mm–5mm")
-                            MapReqRow("Thời gian thực hiện:", estTime)
+                // Page indicator dots + Prev/Next navigation bar
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(UriiColors.HeroCream).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(
+                        enabled = pagerState.currentPage > 0,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }
+                    ) { Text("← Trước", color = if (pagerState.currentPage > 0) UriiColors.Primary else UriiColors.OnSurfaceVariant) }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        repeat(4) { i ->
+                            val active = pagerState.currentPage == i
+                            Box(
+                                modifier = Modifier
+                                    .size(width = if (active) 20.dp else 7.dp, height = 7.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (active) UriiColors.Primary else UriiColors.OutlineVariant)
+                            )
                         }
                     }
 
-                    Text("Dụng cụ cần chuẩn bị", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
-                    Text(
-                        "• Bảng xếp hạt (Pegboard) đúng kích thước\n• Giấy nến / vải ủi chịu nhiệt\n• Nhíp gắp hạt đầu cong hoặc đầu nhọn\n• Bàn ủi khô (không bật hơi nước) và vật phẳng đè nguội",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = UriiColors.OnSurface
-                    )
-
-                    Text("Hướng dẫn từng bước", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
-                    MapStepItem(1, "Xếp đường viền ngoài trước", "Định hình khung ngoài trên bảng pegboard để hạn chế nhầm ô khi đi màu bên trong.", "Dùng nhíp gắp với hạt mini 2.6mm.")
-                    MapStepItem(2, "Điền màu từ vùng lớn đến chi tiết nhỏ", "Hoàn thiện các mảng nền lớn trước rồi mới chấm mắt, má hồng và điểm nhấn sáng.", "So sánh lại toàn bộ bảng trước khi ủi.")
-                    MapStepItem(3, "Ủi chảy đều & ép phẳng", "Phủ giấy nến, ủi mức nhiệt Cotton/Wool không hơi nước trong 10–20 giây mỗi mặt theo vòng tròn.", "Đặt sách nặng lên ngay khi vừa ủi xong để tránh cong.")
-
-                    UriiPrimaryButton("Đóng hướng dẫn", onClick = onDismiss)
+                    TextButton(
+                        onClick = {
+                            if (pagerState.currentPage < 3) {
+                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                            } else {
+                                onDismiss()
+                            }
+                        }
+                    ) {
+                        Text(
+                            if (pagerState.currentPage < 3) "Tiếp →" else "Hoàn tất",
+                            color = UriiColors.Primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

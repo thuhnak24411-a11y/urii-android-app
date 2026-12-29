@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -218,9 +217,13 @@ fun DailyCheckInDialog(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(18.dp))
+                        Image(
+                            painter = painterResource(R.drawable.ic_urii_coin),
+                            contentDescription = "Xu Urii",
+                            modifier = Modifier.size(20.dp)
+                        )
                         Text(
-                            "Số dư hiện tại: ${rewards.coins} Xu",
+                            UriiStrings.t("Số dư hiện tại: ${rewards.coins} Xu", "Current balance: ${rewards.coins} Coins"),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = UriiColors.PrimaryDark,
                         )
@@ -291,7 +294,11 @@ private fun CheckInDayTile(
             if (claimed) {
                 Icon(Icons.Filled.CheckCircle, null, tint = UriiColors.Success, modifier = Modifier.size(16.dp))
             } else {
-                Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(16.dp))
+                Image(
+                    painter = painterResource(R.drawable.ic_urii_coin),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
             }
             Text(
                 "+$amount",

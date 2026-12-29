@@ -245,7 +245,7 @@ fun UriiTopBar(
                     }
                 }
                 Text(
-                    text = title,
+                    text = UriiStrings.auto(title),
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.ExtraBold
                     ),
@@ -354,10 +354,10 @@ fun UriiEmptyView(
     onAction: (() -> Unit)? = null
 ) {
     UriiMascotState(
-        message = message,
+        message = UriiStrings.auto(message),
         modifier = modifier,
         mascotRes = R.drawable.urii_mascot_wave,
-        actionLabel = actionLabel,
+        actionLabel = actionLabel?.let { UriiStrings.auto(it) },
         onAction = onAction
     )
 }
@@ -369,11 +369,11 @@ fun UriiErrorView(
     modifier: Modifier = Modifier
 ) {
     UriiMascotState(
-        title = "Ôi, có chút trục trặc!",
-        message = message,
+        title = UriiStrings.t("Ôi, có chút trục trặc!", "Oops, something went wrong!"),
+        message = UriiStrings.auto(message),
         modifier = modifier,
         mascotRes = R.drawable.urii_mascot_wave,
-        actionLabel = "Thử lại",
+        actionLabel = UriiStrings.t("Thử lại", "Retry"),
         onAction = onRetry
     )
 }
@@ -389,7 +389,7 @@ fun UriiStatusBadge(
         color = containerColor
     ) {
         Text(
-            text = text,
+            text = UriiStrings.auto(text),
             style = MaterialTheme.typography.labelSmall,
             color = contentColor,
             maxLines = 1,

@@ -32,7 +32,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
@@ -181,8 +180,12 @@ fun UriiGameEntryScreen(
             }
         }.getOrNull()
     }
-    LaunchedEffect(soundEnabled) {
-        if (soundEnabled) {
+    var mode by remember { mutableStateOf(ActiveMiniGame.HUB) }
+    var pendingGameIntro by remember { mutableStateOf<ActiveMiniGame?>(null) }
+    val rewards by hubViewModel.rewardsStore.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(soundEnabled, mode) {
+        if (soundEnabled && mode != ActiveMiniGame.HUB) {
             runCatching { if (bgmPlayer?.isPlaying == false) bgmPlayer.start() }
         } else {
             runCatching { if (bgmPlayer?.isPlaying == true) bgmPlayer.pause() }
@@ -203,10 +206,6 @@ fun UriiGameEntryScreen(
             }
         }
     }
-
-    var mode by remember { mutableStateOf(ActiveMiniGame.HUB) }
-    var pendingGameIntro by remember { mutableStateOf<ActiveMiniGame?>(null) }
-    val rewards by hubViewModel.rewardsStore.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { hubViewModel.refreshRewards() }
 
@@ -341,20 +340,27 @@ fun UriiGameEntryScreen(
                                     ) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                Icon(Icons.Filled.MonetizationOn, null, tint = Color(0xFFD99000), modifier = Modifier.size(22.dp))
+                                                Image(
+                                                    painter = painterResource(R.drawable.ic_urii_coin),
+                                                    contentDescription = "Xu Urii",
+                                                    modifier = Modifier.size(24.dp),
+                                                )
                                                 Text(
-                                                    "${rewards.coins} Xu Urii",
+                                                    "${rewards.coins} ${com.urii.app.core.designsystem.UriiStrings.t("Xu Urii", "Urii Coins")}",
                                                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                                                     color = UriiColors.PrimaryDark,
                                                 )
                                             }
                                             Text(
-                                                "Quy ước: 1 xu = 1₫",
+                                                com.urii.app.core.designsystem.UriiStrings.t("Quy ước: 1 xu = 1₫", "Rate: 1 coin = 1₫"),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = UriiColors.OnSurfaceVariant,
                                             )
                                             Text(
-                                                "Hôm nay: ${rewards.dailyGameCoinsEarned}/${rewards.dailyGameCoinsCap} xu  |  Lượt chơi: ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}",
+                                                com.urii.app.core.designsystem.UriiStrings.t(
+                                                    "Hôm nay: ${rewards.dailyGameCoinsEarned}/${rewards.dailyGameCoinsCap} xu  |  Lượt chơi: ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}",
+                                                    "Today: ${rewards.dailyGameCoinsEarned}/${rewards.dailyGameCoinsCap} coins  |  Plays left: ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}"
+                                                ),
                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                 color = UriiColors.Primary,
                                             )
@@ -373,14 +379,25 @@ fun UriiGameEntryScreen(
                     }
 
                     item {
-                        Text("Chọn trò chơi", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                        Text(
+                            com.urii.app.core.designsystem.UriiStrings.t("Chọn trò chơi", "Choose a game"),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = UriiColors.PrimaryDark
+                        )
                     }
 
                     item {
                         GameChoiceCard(
-                            title = "Lật Thẻ Tìm Cặp",
-                            tags = listOf("Mới", "+20–75 xu", "Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}"),
-                            description = "Lật thẻ logo Urii tìm cặp sticker, mascot đáng yêu. Cấp cao thử thách hơn, thưởng xu lớn hơn.",
+                            title = com.urii.app.core.designsystem.UriiStrings.t("Lật Thẻ Tìm Cặp", "Memory Match"),
+                            tags = listOf(
+                                com.urii.app.core.designsystem.UriiStrings.t("Mới", "New"),
+                                "+20–75 ${com.urii.app.core.designsystem.UriiStrings.t("xu", "coins")}",
+                                com.urii.app.core.designsystem.UriiStrings.t("Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}", "${rewards.remainingPlays}/${rewards.maxDailyGamePlays} left")
+                            ),
+                            description = com.urii.app.core.designsystem.UriiStrings.t(
+                                "Lật thẻ logo Urii tìm cặp sticker, mascot đáng yêu. Cấp cao thử thách hơn, thưởng xu lớn hơn.",
+                                "Flip Urii cards to match cute stickers and mascots. Higher levels bring bigger coin rewards."
+                            ),
                             iconRes = R.drawable.game_icon_memory,
                             tileBg = UriiColors.SoftProductsTile,
                             onClick = { pendingGameIntro = ActiveMiniGame.MEMORY_CARDS },
@@ -389,9 +406,16 @@ fun UriiGameEntryScreen(
 
                     item {
                         GameChoiceCard(
-                            title = "Hứng Hạt Nhựa",
-                            tags = listOf("Hot", "+20–80 xu", "Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}"),
-                            description = "Hứng hạt nhựa rơi từ cây Perler, ăn ngôi sao, đồng hồ, nam châm, xu x2 và né đá nứt.",
+                            title = com.urii.app.core.designsystem.UriiStrings.t("Hứng Hạt Nhựa", "Bead Catcher"),
+                            tags = listOf(
+                                "Hot",
+                                "+20–80 ${com.urii.app.core.designsystem.UriiStrings.t("xu", "coins")}",
+                                com.urii.app.core.designsystem.UriiStrings.t("Còn ${rewards.remainingPlays}/${rewards.maxDailyGamePlays}", "${rewards.remainingPlays}/${rewards.maxDailyGamePlays} left")
+                            ),
+                            description = com.urii.app.core.designsystem.UriiStrings.t(
+                                "Hứng hạt nhựa rơi từ cây Perler, ăn ngôi sao, đồng hồ, nam châm, xu x2 và né đá nứt.",
+                                "Catch falling Perler beads, grab stars, clocks, magnets, x2 coins, and dodge cracked rocks."
+                            ),
                             iconRes = R.drawable.game_icon_catch,
                             tileBg = UriiColors.Cream,
                             onClick = { pendingGameIntro = ActiveMiniGame.CATCH_BEADS },
@@ -451,7 +475,7 @@ private fun GameChoiceCard(
     tags: List<String>,
     description: String,
     iconRes: Int,
-    tileBg: Color,
+    @Suppress("UNUSED_PARAMETER") tileBg: Color,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -469,20 +493,12 @@ private fun GameChoiceCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(tileBg),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(iconRes),
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
-                )
-            }
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = title,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(66.dp),
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     tags.forEachIndexed { idx, tag ->

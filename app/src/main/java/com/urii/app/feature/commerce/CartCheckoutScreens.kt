@@ -20,11 +20,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -32,11 +38,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.urii.app.core.designsystem.UriiGradients
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -446,6 +459,9 @@ fun CheckoutScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var submitted by remember { mutableStateOf(false) }
+    var showAddressPicker by remember { mutableStateOf(false) }
+    var showVoucherPicker by remember { mutableStateOf(false) }
+    var showManualAddressFields by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.load() }
     LaunchedEffect(state.createdCodOrderSlug) {
         state.createdCodOrderSlug?.let { onOpenOrderDetail(it) }
@@ -458,7 +474,119 @@ fun CheckoutScreen(
     val baseShip = if (subtotal >= FREE_SHIPPING_THRESHOLD) 0L else STANDARD_SHIPPING_FEE
     val shipDiscount = viewModel.calcDiscount(state.selectedShippingVoucher, subtotal, baseShip)
     val prodDiscount = viewModel.calcDiscount(state.selectedDiscountVoucher, subtotal, baseShip)
-    val finalTotal = (subtotal + baseShip - shipDiscount - prodDiscount).coerceAtLeast(0L)
+    val totalSavings = shipDiscount + prodDiscount
+    val finalTotal = (subtotal + baseShip - totalSavings).coerceAtLeast(0L)
+
+    // Shopee-style Address Picker Dialog
+    if (showAddressPicker) {
+        AlertDialog(
+            onDismissRequest = { showAddressPicker = false },
+            containerColor = UriiColors.SurfaceCard,
+            title = {
+                Text("Chọn địa chỉ nhận hàng", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+            },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.savedAddresses.isEmpty()) {
+                        Text("Bạn chưa có địa chỉ đã lưu.", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                    } else {
+                        state.savedAddresses.forEach { addr ->
+                            val selected = state.address == addr.fullAddress
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) UriiColors.HeroCream else UriiColors.SurfaceContainer,
+                                border = BorderStroke(1.dp, if (selected) UriiColors.Primary else UriiColors.OutlineVariant),
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+                                    viewModel.pickSavedAddress(addr)
+                                    showAddressPicker = false
+                                }
+                            ) {
+                                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
+                                    RadioButton(
+                                        selected = selected,
+                                        onClick = {
+                                            viewModel.pickSavedAddress(addr)
+                                            showAddressPicker = false
+                                        },
+                                        colors = RadioButtonDefaults.colors(selectedColor = UriiColors.Primary)
+                                    )
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("${addr.receiverName}  ${addr.phone}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.OnSurface)
+                                        Text(addr.fullAddress, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                        if (addr.isDefault) {
+                                            UriiStatusBadge("Mặc định", UriiColors.Cream, UriiColors.Primary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = UriiColors.SurfaceCard,
+                        border = BorderStroke(1.dp, UriiColors.Primary),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                            showAddressPicker = false
+                            onOpenAddressBook()
+                        }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
+                            Text("+ Thêm địa chỉ mới", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.Primary)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAddressPicker = false
+                    showManualAddressFields = true
+                }) { Text("Nhập thủ công", color = UriiColors.Primary) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddressPicker = false }) { Text("Đóng") }
+            }
+        )
+    }
+
+    // Shopee-style Voucher Picker Dialog
+    if (showVoucherPicker) {
+        AlertDialog(
+            onDismissRequest = { showVoucherPicker = false },
+            containerColor = UriiColors.SurfaceCard,
+            title = {
+                Text("Chọn Voucher Urii", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+            },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.vouchers.isEmpty()) {
+                        Text("Chưa có voucher khả dụng.", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                    } else {
+                        state.vouchers.forEach { v ->
+                            val selected = state.selectedShippingVoucher?.id == v.id || state.selectedDiscountVoucher?.id == v.id
+                            val eligible = subtotal >= v.minOrder
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) UriiColors.Cream else UriiColors.SurfaceContainer,
+                                border = BorderStroke(1.dp, if (selected) UriiColors.Primary else UriiColors.OutlineVariant),
+                                modifier = Modifier.fillMaxWidth().clickable(enabled = eligible) { viewModel.toggleVoucher(v) }
+                            ) {
+                                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("${v.code} — ${v.name}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = if (eligible) UriiColors.PrimaryDark else UriiColors.OnSurfaceVariant)
+                                        Text("Đơn tối thiểu ${CurrencyFormatter.formatVnd(v.minOrder)}", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                    }
+                                    Checkbox(checked = selected, enabled = eligible, onCheckedChange = { viewModel.toggleVoucher(v) })
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showVoucherPicker = false }) { Text("Xong", color = UriiColors.Primary, fontWeight = FontWeight.Bold) }
+            }
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(UriiColors.Surface)) {
         UriiTopBar("Thanh toán", onBack = onBack)
@@ -471,106 +599,254 @@ fun CheckoutScreen(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(UriiSpacing.PageMargin),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .padding(horizontal = UriiSpacing.PageMargin, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     state.error?.let { UriiBannerNotice(it, NoticeTone.ERROR) }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Thông tin nhận hàng", style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = onOpenAddressBook) {
-                            Text("+ Quản lý / thêm địa chỉ", color = UriiColors.Primary, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                    if (state.savedAddresses.isNotEmpty()) {
-                        state.savedAddresses.forEach { addr ->
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (state.address == addr.fullAddress) UriiColors.PrimaryContainer else UriiColors.SurfaceCard,
-                                border = BorderStroke(1.dp, if (state.address == addr.fullAddress) UriiColors.Primary else UriiColors.OutlineVariant),
-                                modifier = Modifier.fillMaxWidth().clickable { viewModel.pickSavedAddress(addr) }
-                            ) {
-                                Column(Modifier.padding(10.dp)) {
-                                    Text("${addr.receiverName} • ${addr.phone}", style = MaterialTheme.typography.labelLarge)
-                                    Text(addr.fullAddress, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                    UriiFormField(
-                        state.name, viewModel::onName, "Họ tên người nhận *", "Nguyễn Minh Anh",
-                        errorText = if (submitted && state.name.isBlank()) "Vui lòng nhập họ tên người nhận" else null
-                    )
-                    UriiFormField(
-                        state.phone, viewModel::onPhone, "Số điện thoại *", "0901234567",
-                        errorText = if (submitted && state.phone.isBlank()) "Vui lòng nhập số điện thoại" else null
-                    )
-                    UriiFormField(
-                        state.address, viewModel::onAddress, "Địa chỉ giao hàng *", "Số nhà, đường, phường/xã, tỉnh/thành",
-                        errorText = if (submitted && state.address.isBlank()) "Vui lòng nhập địa chỉ giao hàng" else null
-                    )
-                    UriiFormField(state.note, viewModel::onNote, "Ghi chú (tuỳ chọn)", "Giao giờ hành chính...")
-
-                    if (state.vouchers.isNotEmpty()) {
-                        HorizontalDivider(color = UriiColors.OutlineVariant)
-                        Text("Voucher (chọn tối đa 1 Freeship + 1 Giảm giá)", style = MaterialTheme.typography.titleMedium)
-                        state.vouchers.forEach { v ->
-                            val selected = state.selectedShippingVoucher?.id == v.id || state.selectedDiscountVoucher?.id == v.id
-                            val eligible = subtotal >= v.minOrder
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (selected) UriiColors.Cream else UriiColors.SurfaceCard,
-                                border = BorderStroke(1.dp, if (selected) UriiColors.Primary else UriiColors.OutlineVariant),
-                                modifier = Modifier.fillMaxWidth().clickable(enabled = eligible) { viewModel.toggleVoucher(v) }
-                            ) {
-                                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("${v.code} — ${v.name}", style = MaterialTheme.typography.labelLarge)
-                                        Text("Đơn tối thiểu ${CurrencyFormatter.formatVnd(v.minOrder)}", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
-                                    }
-                                    Checkbox(checked = selected, enabled = eligible, onCheckedChange = { viewModel.toggleVoucher(v) })
-                                }
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = UriiColors.OutlineVariant)
-                    Text("Phương thức thanh toán", style = MaterialTheme.typography.titleMedium)
-                    PaymentOptionRow("Thanh toán khi nhận hàng (COD)", "Trả tiền mặt khi nhận đơn", state.paymentMethod == "cod") { viewModel.onPaymentMethod("cod") }
-                    PaymentOptionRow("Chuyển khoản VietQR (SePay)", "Xác nhận tự động 24/7", state.paymentMethod == "bank_transfer") { viewModel.onPaymentMethod("bank_transfer") }
+                    // 1. Shopee-style Address Card
                     Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = UriiColors.SurfaceContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        color = UriiColors.SurfaceCard,
+                        border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
+                            showAddressPicker = true
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Filled.LocationOn, null, tint = UriiColors.Primary, modifier = Modifier.size(20.dp).padding(top = 2.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (state.name.isBlank() || state.address.isBlank()) {
+                                    Text("Chạm để chọn hoặc thêm địa chỉ nhận hàng", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = UriiColors.Primary)
+                                } else {
+                                    Text("${state.name}  •  ${state.phone}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.OnSurface)
+                                    Text(state.address, style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                }
+                            }
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = UriiColors.OnSurfaceVariant)
+                        }
+                    }
+
+                    if (showManualAddressFields || (submitted && (state.name.isBlank() || state.phone.isBlank() || state.address.isBlank()))) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = UriiColors.SurfaceCard,
+                            border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                UriiFormField(
+                                    state.name, viewModel::onName, "Họ tên người nhận *", "Nguyễn Minh Anh",
+                                    errorText = if (submitted && state.name.isBlank()) "Vui lòng nhập họ tên người nhận" else null
+                                )
+                                UriiFormField(
+                                    state.phone, viewModel::onPhone, "Số điện thoại *", "0901234567",
+                                    errorText = if (submitted && state.phone.isBlank()) "Vui lòng nhập số điện thoại" else null
+                                )
+                                UriiFormField(
+                                    state.address, viewModel::onAddress, "Địa chỉ giao hàng *", "Số nhà, đường, phường/xã, tỉnh/thành",
+                                    errorText = if (submitted && state.address.isBlank()) "Vui lòng nhập địa chỉ giao hàng" else null
+                                )
+                            }
+                        }
+                    }
+
+                    // 2. Shopee-style Shop + Items + Voucher + Message + Shipping Card
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = UriiColors.SurfaceCard,
+                        border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Ví điện tử MoMo", style = MaterialTheme.typography.bodyMedium, color = UriiColors.OnSurfaceVariant)
-                            UriiStatusBadge("Sắp ra mắt", UriiColors.Cream, UriiColors.OnCream)
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                UriiStatusBadge("Yêu thích", UriiColors.Primary, Color.White)
+                                Icon(Icons.Filled.Storefront, null, tint = UriiColors.PrimaryDark, modifier = Modifier.size(16.dp))
+                                Text("Urii Handmade Store", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                            }
+                            state.items.forEach { item ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    AsyncImage(
+                                        model = ImageUrlResolver.resolve(item.image),
+                                        contentDescription = item.name,
+                                        placeholder = painterResource(R.drawable.urii_logo_mark),
+                                        error = painterResource(R.drawable.urii_logo_mark),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(UriiColors.HeroCream)
+                                    )
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(item.name.orEmpty(), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = UriiColors.OnSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        item.variantName?.takeIf { it.isNotBlank() }?.let {
+                                            Text(it, style = MaterialTheme.typography.labelSmall, color = UriiColors.OnSurfaceVariant)
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text(CurrencyFormatter.formatVnd(item.effectivePrice), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.Primary)
+                                            Text("x${item.quantity}", style = MaterialTheme.typography.labelMedium, color = UriiColors.OnSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = UriiColors.OutlineVariant)
+                            // Voucher row
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { showVoucherPicker = true }.padding(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Filled.ConfirmationNumber, null, tint = UriiColors.Primary, modifier = Modifier.size(18.dp))
+                                    Text("Voucher của Shop", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = UriiColors.OnSurface)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        when {
+                                            totalSavings > 0 -> "-${CurrencyFormatter.formatVnd(totalSavings)}"
+                                            state.vouchers.isNotEmpty() -> "Chọn voucher"
+                                            else -> "Không có"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (totalSavings > 0) UriiColors.Primary else UriiColors.OnSurfaceVariant
+                                    )
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = UriiColors.OnSurfaceVariant, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            HorizontalDivider(color = UriiColors.OutlineVariant)
+                            // Note row
+                            OutlinedTextField(
+                                value = state.note,
+                                onValueChange = viewModel::onNote,
+                                placeholder = { Text("Lời nhắn cho Shop (tùy chọn)...", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant) },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodySmall.copy(color = UriiColors.OnSurface),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = UriiColors.SurfaceContainer,
+                                    unfocusedContainerColor = UriiColors.SurfaceContainer,
+                                    focusedBorderColor = UriiColors.Primary,
+                                    unfocusedBorderColor = Color.Transparent
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            HorizontalDivider(color = UriiColors.OutlineVariant)
+                            // Shipping box
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = UriiColors.HeroCream,
+                                border = BorderStroke(1.dp, UriiColors.Primary.copy(alpha = 0.28f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Filled.LocalShipping, null, tint = UriiColors.Primary, modifier = Modifier.size(18.dp))
+                                        Column {
+                                            Text("Giao hàng nhanh (2–4 ngày)", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = UriiColors.PrimaryDark)
+                                            Text("Được đồng kiểm khi nhận hàng", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = UriiColors.OnSurfaceVariant)
+                                        }
+                                    }
+                                    Text(
+                                        if (baseShip == 0L) "Miễn phí" else CurrencyFormatter.formatVnd(baseShip),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (baseShip == 0L) UriiColors.OnSuccessContainer else UriiColors.OnSurface
+                                    )
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Tổng số tiền (${state.items.sumOf { it.quantity }} sản phẩm)", style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                                Text(CurrencyFormatter.formatVnd(finalTotal), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.OnSurface)
+                            }
                         }
                     }
 
-                    HorizontalDivider(color = UriiColors.OutlineVariant)
-                    SummaryLine("Tạm tính (${state.items.sumOf { it.quantity }} sp)", CurrencyFormatter.formatVnd(subtotal))
-                    SummaryLine("Phí vận chuyển", CurrencyFormatter.formatVnd(baseShip))
-                    if (shipDiscount > 0) SummaryLine("Giảm phí ship", "-${CurrencyFormatter.formatVnd(shipDiscount)}")
-                    if (prodDiscount > 0) SummaryLine("Giảm giá voucher", "-${CurrencyFormatter.formatVnd(prodDiscount)}")
-                    SummaryLine("Tổng thanh toán", CurrencyFormatter.formatVnd(finalTotal), bold = true)
+                    // 3. Payment Method Card
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = UriiColors.SurfaceCard,
+                        border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(com.urii.app.core.designsystem.UriiStrings.t("Phương thức thanh toán", "Payment Method"), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                            PaymentOptionRow(
+                                com.urii.app.core.designsystem.UriiStrings.t("Thanh toán khi nhận hàng (COD)", "Cash on Delivery (COD)"),
+                                com.urii.app.core.designsystem.UriiStrings.t("Trả tiền mặt khi nhận đơn", "Pay cash upon delivery"),
+                                state.paymentMethod == "cod"
+                            ) { viewModel.onPaymentMethod("cod") }
+                            PaymentOptionRow(
+                                com.urii.app.core.designsystem.UriiStrings.t("Chuyển khoản VietQR (MB Bank)", "VietQR Bank Transfer (MB Bank)"),
+                                com.urii.app.core.designsystem.UriiStrings.t("Quét mã QR chuẩn VietQR — xác nhận tự động", "Scan standard VietQR — auto verification"),
+                                state.paymentMethod == "bank_transfer"
+                            ) { viewModel.onPaymentMethod("bank_transfer") }
+                        }
+                    }
+
+                    // 4. Payment Details Breakdown Card
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = UriiColors.SurfaceCard,
+                        border = BorderStroke(0.9.dp, UriiColors.SoftCardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(com.urii.app.core.designsystem.UriiStrings.t("Chi tiết thanh toán", "Payment Details"), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = UriiColors.PrimaryDark)
+                            SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Tổng tiền hàng", "Subtotal"), CurrencyFormatter.formatVnd(subtotal))
+                            SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Tổng tiền phí vận chuyển", "Shipping Fee"), CurrencyFormatter.formatVnd(baseShip))
+                            if (shipDiscount > 0) SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Giảm giá phí vận chuyển", "Shipping Discount"), "-${CurrencyFormatter.formatVnd(shipDiscount)}")
+                            if (prodDiscount > 0) SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Ưu đãi voucher sản phẩm", "Voucher Discount"), "-${CurrencyFormatter.formatVnd(prodDiscount)}")
+                            HorizontalDivider(color = UriiColors.OutlineVariant)
+                            SummaryLine(com.urii.app.core.designsystem.UriiStrings.t("Tổng thanh toán", "Total"), CurrencyFormatter.formatVnd(finalTotal), bold = true)
+                        }
+                    }
                 }
 
-                Surface(color = UriiColors.SurfaceCard, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
-                    Box(Modifier.padding(UriiSpacing.PageMargin)) {
-                        UriiPrimaryButton(
-                            text = if (state.paymentMethod == "bank_transfer") "Đặt hàng & lấy mã VietQR" else "Xác nhận đặt hàng",
-                            loading = state.submitting,
-                            onClick = {
-                                submitted = true
-                                viewModel.submitOrder()
+                // Sticky Shopee-style Bottom Checkout Bar
+                Surface(color = UriiColors.SurfaceCard, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Text(com.urii.app.core.designsystem.UriiStrings.t("Tổng cộng", "Total"), style = MaterialTheme.typography.bodySmall, color = UriiColors.OnSurfaceVariant)
+                            Text(
+                                CurrencyFormatter.formatVnd(finalTotal),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = UriiColors.Primary
+                            )
+                            if (totalSavings > 0) {
+                                Text(com.urii.app.core.designsystem.UriiStrings.t("Tiết kiệm ${CurrencyFormatter.formatVnd(totalSavings)}", "Saved ${CurrencyFormatter.formatVnd(totalSavings)}"), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = UriiColors.OnSuccessContainer)
                             }
-                        )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(UriiGradients.BrandRed)
+                                .clickable(enabled = !state.submitting) {
+                                    submitted = true
+                                    viewModel.submitOrder()
+                                }
+                                .padding(horizontal = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                if (state.submitting) com.urii.app.core.designsystem.UriiStrings.t("Đang đặt...", "Placing...")
+                                else com.urii.app.core.designsystem.UriiStrings.t("Đặt hàng", "Place Order"),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
@@ -676,41 +952,51 @@ fun VietQrPaymentScreen(
         when {
             state.loading -> UriiLoadingView(message = "Đang khởi tạo mã VietQR...")
             state.error != null -> {
+                val fallbackQrUrl = remember(orderId) {
+                    val info = java.net.URLEncoder.encode(orderId, "UTF-8")
+                    val name = java.net.URLEncoder.encode("TRAN THI PHUONG ANH", "UTF-8")
+                    "https://img.vietqr.io/image/970422-0000907772631-compact2.png?addInfo=$info&accountName=$name"
+                }
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(UriiSpacing.PageMargin),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    UriiBannerNotice(
-                        "Chưa tạo được mã QR động từ máy chủ (${state.error}). Bạn có thể thử lại hoặc chuyển khoản theo mã cố định bên dưới.",
-                        NoticeTone.WARNING
-                    )
-                    UriiStatusBadge("Chuyển khoản VietQR dự phòng", UriiColors.Cream, UriiColors.OnCream)
+                    UriiStatusBadge("VietQR · MB Bank", UriiColors.Cream, UriiColors.OnCream)
                     Surface(
                         shape = RoundedCornerShape(22.dp),
-                        color = UriiColors.SurfaceCard,
+                        color = Color.White,
                         shadowElevation = 3.dp,
                         border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder)
                     ) {
-                        androidx.compose.foundation.Image(
-                            painter = painterResource(R.drawable.urii_fixed_qr),
-                            contentDescription = "Mã QR chuyển khoản Urii",
+                        AsyncImage(
+                            model = fallbackQrUrl,
+                            contentDescription = "Mã VietQR chuẩn MB Bank",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(260.dp).padding(12.dp)
+                            modifier = Modifier.size(270.dp).padding(12.dp)
                         )
                     }
-                    Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, modifier = Modifier.fillMaxWidth()) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CopyRow("Đơn vị nhận", "URII SHOPPING", null, onShowMessage, clipboard, scope)
-                            CopyRow("Nội dung CK (Mã đơn)", orderId, orderId, onShowMessage, clipboard, scope)
+                            CopyRow("Ngân hàng", "MB Bank (970422)", null, onShowMessage, clipboard, scope)
+                            CopyRow("Số tài khoản", "0000907772631", "0000907772631", onShowMessage, clipboard, scope)
+                            CopyRow("Chủ tài khoản", "TRAN THI PHUONG ANH", null, onShowMessage, clipboard, scope)
+                            CopyRow("Nội dung CK", orderId, orderId, onShowMessage, clipboard, scope)
+                        }
+                    }
+                    Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.HeroCream, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Hướng dẫn thanh toán", style = MaterialTheme.typography.titleSmall, color = UriiColors.PrimaryDark)
                             Text(
-                                "Sau khi chuyển khoản ghi đúng nội dung mã đơn hàng, Urii sẽ xác nhận trong ít phút.",
+                                "1. Mở ứng dụng Ngân hàng hoặc Ví điện tử hỗ trợ quét mã VietQR.\n" +
+                                    "2. Quét mã QR phía trên và kiểm tra đúng số tiền cần thanh toán.\n" +
+                                    "3. Giữ nguyên nội dung chuyển khoản để Urii xác nhận đơn nhanh chóng.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = UriiColors.OnSurfaceVariant
                             )
                         }
                     }
-                    UriiPrimaryButton("Thử tải lại mã VietQR động", onClick = { viewModel.start(orderId) })
+                    UriiPrimaryButton("Tôi đã chuyển khoản — Làm mới", onClick = { viewModel.start(orderId) })
                     UriiSecondaryButton("Xem đơn hàng của tôi", onClick = onDoneToOrders)
                 }
             }
@@ -740,44 +1026,31 @@ fun VietQrPaymentScreen(
                             UriiStatusBadge("VietQR · SePay • Tự kiểm tra 4s • Còn %02d:%02d".format(mins, secs), UriiColors.Cream, UriiColors.OnCream)
                             Surface(
                                 shape = RoundedCornerShape(22.dp),
-                                color = UriiColors.SurfaceCard,
+                                color = Color.White,
                                 shadowElevation = 3.dp,
                                 border = BorderStroke(1.dp, UriiColors.SoftCardBorder)
                             ) {
-                                if (resolvedQrUrl.isNotBlank()) {
-                                    AsyncImage(
-                                        model = resolvedQrUrl,
-                                        contentDescription = "Mã VietQR",
-                                        placeholder = painterResource(R.drawable.urii_fixed_qr),
-                                        error = painterResource(R.drawable.urii_fixed_qr),
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(270.dp).padding(12.dp)
-                                    )
-                                } else {
-                                    androidx.compose.foundation.Image(
-                                        painter = painterResource(R.drawable.urii_fixed_qr),
-                                        contentDescription = "Mã VietQR Urii",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(270.dp).padding(12.dp)
-                                    )
-                                }
+                                AsyncImage(
+                                    model = resolvedQrUrl,
+                                    contentDescription = "Mã VietQR chuẩn",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(270.dp).padding(12.dp)
+                                )
                             }
                             Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.SurfaceCard, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     CopyRow("Ngân hàng", resolvedBankLabel, null, onShowMessage, clipboard, scope)
                                     CopyRow(
                                         "Số tài khoản",
-                                        p.accountNumber.ifBlank { "Tự động điền khi quét mã QR" },
-                                        p.accountNumber.takeIf { it.isNotBlank() },
+                                        p.accountNumber.ifBlank { "0000907772631" },
+                                        p.accountNumber.ifBlank { "0000907772631" },
                                         onShowMessage,
                                         clipboard,
                                         scope
                                     )
-                                    if (p.accountName.isNotBlank()) {
-                                        CopyRow("Chủ tài khoản", p.accountName, null, onShowMessage, clipboard, scope)
-                                    }
+                                    CopyRow("Chủ tài khoản", p.accountName.ifBlank { "TRAN THI PHUONG ANH" }, null, onShowMessage, clipboard, scope)
                                     CopyRow("Số tiền", CurrencyFormatter.formatVnd(p.amountDue), p.amountDue.toString(), onShowMessage, clipboard, scope)
-                                    CopyRow("Nội dung CK", p.paymentCode, p.paymentCode, onShowMessage, clipboard, scope)
+                                    CopyRow("Nội dung CK", p.paymentCode.ifBlank { orderId }, p.paymentCode.ifBlank { orderId }, onShowMessage, clipboard, scope)
                                 }
                             }
                             Surface(shape = MaterialTheme.shapes.medium, color = UriiColors.HeroCream, border = BorderStroke(0.8.dp, UriiColors.SoftCardBorder), modifier = Modifier.fillMaxWidth()) {
@@ -817,24 +1090,18 @@ private val VIETQR_BANK_NAMES: Map<String, String> = mapOf(
 
 private fun resolveVietQrBankName(bankCode: String, bankName: String): String {
     if (bankName.isNotBlank()) return bankName
-    val code = bankCode.trim()
+    val code = bankCode.trim().ifBlank { "970422" }
     val known = VIETQR_BANK_NAMES[code]
-    return when {
-        known != null -> "$known ($code)"
-        code.isNotBlank() -> code
-        else -> "Ngân hàng nội địa (VietQR)"
-    }
+    return if (known != null) "$known ($code)" else code
 }
 
 private fun buildWebVietQrUrl(p: OrderPaymentInfoDto): String {
     if (p.qrCodeUrl.isNotBlank()) return p.qrCodeUrl
-    val bank = p.bankCode.trim()
-    val acc = p.accountNumber.trim()
-    if (bank.isBlank() || acc.isBlank()) return ""
+    val bank = p.bankCode.trim().ifBlank { "970422" }
+    val acc = p.accountNumber.trim().ifBlank { "0000907772631" }
     val addInfo = java.net.URLEncoder.encode(p.paymentCode, "UTF-8")
-    val accountName = java.net.URLEncoder.encode(p.accountName.trim(), "UTF-8")
-    val namePart = if (accountName.isNotBlank()) "&accountName=$accountName" else ""
-    return "https://img.vietqr.io/image/$bank-$acc-compact2.png?amount=${p.amountDue}&addInfo=$addInfo$namePart"
+    val accountName = java.net.URLEncoder.encode(p.accountName.trim().ifBlank { "TRAN THI PHUONG ANH" }, "UTF-8")
+    return "https://img.vietqr.io/image/$bank-$acc-compact2.png?amount=${p.amountDue}&addInfo=$addInfo&accountName=$accountName"
 }
 
 @Composable

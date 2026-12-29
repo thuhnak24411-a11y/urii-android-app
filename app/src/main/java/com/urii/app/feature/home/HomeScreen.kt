@@ -446,8 +446,8 @@ internal fun HomeScreenContent(
                         tint = UriiColors.OnSurfaceVariant
                     )
                     Text(
-                        "Tìm hạt ủi, kit DIY, map mẫu...",
-                        style = MaterialTheme.typography.bodyMedium,
+                        com.urii.app.core.designsystem.UriiStrings.t("Tìm hạt ủi, kit DIY, map mẫu...", "Search beads, DIY kits, maps..."),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                         color = UriiColors.OnSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -535,7 +535,7 @@ internal fun HomeScreenContent(
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 HomeSectionHeader(
-                                    title = "Danh mục sản phẩm",
+                                    title = com.urii.app.core.designsystem.UriiStrings.t("Danh mục sản phẩm", "Categories"),
                                     showChevron = false,
                                     onSeeAll = { onOpenCategory(null) }
                                 )
@@ -545,7 +545,7 @@ internal fun HomeScreenContent(
                                 ) {
                                     item {
                                         CategoryIconChip(
-                                            label = "Tất cả",
+                                            label = com.urii.app.core.designsystem.UriiStrings.t("Tất cả", "All"),
                                             icon = Icons.Filled.GridView,
                                             selected = true,
                                             onClick = { onOpenCategory(null) }
@@ -569,7 +569,7 @@ internal fun HomeScreenContent(
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 HomeSectionHeader(
-                                    title = "Sản phẩm nổi bật",
+                                    title = com.urii.app.core.designsystem.UriiStrings.t("Sản phẩm nổi bật", "Featured Products"),
                                     showChevron = true,
                                     onSeeAll = { onOpenCategory(null) }
                                 )
@@ -802,7 +802,7 @@ private fun HomeHeader(
                 .background(UriiColors.Outline)
         )
         Text(
-            text = "Ủi cả thế giới",
+            text = com.urii.app.core.designsystem.UriiStrings.t("Ủi cả thế giới", "Iron the whole world"),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
             color = UriiColors.OnSurface,
             maxLines = 1,
@@ -915,29 +915,29 @@ private fun HeroBannerCarousel(
     val productImg = remember(products) { products.firstOrNull { !it.image.isNullOrBlank() }?.image }
     val slides = listOf(
         HeroSlide(
-            badge = "Sáng tạo cùng Urii",
-            title = "Tự tay tạo nên\nnhững mẫu ủi độc đáo",
-            subtitle = "Từ hạt nhựa nhỏ, tạo nên thế giới của riêng bạn.",
-            cta = "Khám phá ngay",
+            badge = com.urii.app.core.designsystem.UriiStrings.t("Sáng tạo cùng Urii", "Create with Urii"),
+            title = com.urii.app.core.designsystem.UriiStrings.t("Tự tay tạo nên\nnhững mẫu ủi độc đáo", "Craft unique\nPerler bead designs"),
+            subtitle = com.urii.app.core.designsystem.UriiStrings.t("Từ hạt nhựa nhỏ, tạo nên thế giới của riêng bạn.", "Tiny beads, endless imagination."),
+            cta = com.urii.app.core.designsystem.UriiStrings.t("Khám phá ngay", "Explore now"),
             useBeadsPhoto = true,
             gradientStart = UriiColors.HeroCream,
             gradientEnd = UriiColors.PrimaryContainer
         ),
         HeroSlide(
-            badge = "Thư viện Map mẫu",
-            title = "60+ mẫu Perler Beads\nsẵn sàng để bắt đầu",
-            subtitle = "Phân theo độ khó Dễ, Trung bình, Khó — lưu ngay.",
-            cta = "Xem thư viện",
+            badge = com.urii.app.core.designsystem.UriiStrings.t("Thư viện Map mẫu", "Sample Maps"),
+            title = com.urii.app.core.designsystem.UriiStrings.t("60+ mẫu Perler Beads\nsẵn sàng để bắt đầu", "60+ Perler bead patterns\nready to craft"),
+            subtitle = com.urii.app.core.designsystem.UriiStrings.t("Phân theo độ khó Dễ, Trung bình, Khó — lưu ngay.", "Sorted by Easy, Medium, and Hard."),
+            cta = com.urii.app.core.designsystem.UriiStrings.t("Xem thư viện", "Browse library"),
             useBeadsPhoto = false,
             remoteImageUrl = mapImg,
             gradientStart = UriiColors.Cream,
             gradientEnd = UriiColors.SurfaceContainer
         ),
         HeroSlide(
-            badge = "Sản phẩm & Đặt riêng",
-            title = "Biến ý tưởng thành\nmón quà có một không hai",
-            subtitle = "Gửi ảnh tham khảo để Urii thiết kế & báo giá.",
-            cta = "Đặt riêng ngay",
+            badge = com.urii.app.core.designsystem.UriiStrings.t("Sản phẩm & Đặt riêng", "Custom Orders"),
+            title = com.urii.app.core.designsystem.UriiStrings.t("Biến ý tưởng thành\nmón quà có một không hai", "Turn ideas into\none-of-a-kind gifts"),
+            subtitle = com.urii.app.core.designsystem.UriiStrings.t("Gửi ảnh tham khảo để Urii thiết kế & báo giá.", "Send a photo for custom design & quote."),
+            cta = com.urii.app.core.designsystem.UriiStrings.t("Đặt riêng ngay", "Order custom"),
             useBeadsPhoto = false,
             remoteImageUrl = productImg,
             gradientStart = UriiColors.SoftBlushTint,
@@ -975,85 +975,31 @@ private fun HeroBannerCarousel(
                         .wrapContentHeight()
                         .background(Brush.horizontalGradient(listOf(slide.gradientStart, slide.gradientEnd)))
                 ) {
-                    if (slide.useBeadsPhoto) {
-                        Image(
-                            painter = painterResource(R.drawable.home_hero_beads),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alignment = Alignment.CenterEnd,
-                            modifier = Modifier.matchParentSize()
-                        )
-                        // Left scrim keeps Vietnamese copy legible on every width & font scale
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        0.0f to Color(0xF5FFFAF0),
-                                        0.56f to Color(0xDCFFF0C2),
-                                        0.78f to Color.Transparent,
-                                        1.0f to Color.Transparent
-                                    )
-                                )
-                        )
-                    } else if (page == 2) {
-                        Image(
-                            painter = painterResource(R.drawable.home_hero_slide3),
-                            contentDescription = slide.title,
-                            contentScale = ContentScale.Crop,
-                            alignment = Alignment.CenterEnd,
-                            modifier = Modifier.matchParentSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        0.0f to Color(0xF5FFFAF0),
-                                        0.56f to Color(0xD8FBEAE6),
-                                        0.80f to Color.Transparent,
-                                        1.0f to Color.Transparent
-                                    )
-                                )
-                        )
-                    } else if (!slide.remoteImageUrl.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = UriiColors.SurfaceCard,
-                            shadowElevation = 3.dp,
-                            border = BorderStroke(1.5.dp, UriiColors.SurfaceCard),
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(end = 14.dp, bottom = 10.dp)
-                                .size(96.dp)
-                        ) {
-                            AsyncImage(
-                                model = ImageUrlResolver.resolve(slide.remoteImageUrl),
-                                contentDescription = slide.title,
-                                contentScale = ContentScale.Crop,
-                                placeholder = painterResource(
-                                    if (page == 1) R.drawable.sticker_cat_brown else R.drawable.urii_logo_mark
-                                ),
-                                error = painterResource(
-                                    if (page == 1) R.drawable.sticker_cat_brown else R.drawable.urii_logo_mark
-                                ),
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    } else {
-                        Image(
-                            painter = painterResource(
-                                if (page == 1) R.drawable.sticker_cat_brown else R.drawable.urii_logo_mark
-                            ),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(end = 18.dp, bottom = 8.dp)
-                                .size(if (page == 1) 88.dp else 108.dp)
-                        )
+                    val bgRes = when (page) {
+                        0 -> R.drawable.bg_character_1
+                        1 -> R.drawable.bg_character_2
+                        else -> R.drawable.bg_character_3
                     }
-
+                    Image(
+                        painter = painterResource(bgRes),
+                        contentDescription = slide.title,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.CenterEnd,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    // Soft left gradient scrim keeps title/CTA crystal clear over the character art
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0.0f to Color(0xF5FFFAF0),
+                                    0.52f to Color(0xD8FFF0C2),
+                                    0.78f to Color.Transparent,
+                                    1.0f to Color.Transparent
+                                )
+                            )
+                    )
                     // Natural height layout — never squishes CTA even at large system font scale
                     Column(
                         modifier = Modifier
@@ -1180,7 +1126,7 @@ private fun HomeQuickActionsRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         HomeQuickActionCard(
-            label = "Thư viện\nMap mẫu",
+            label = com.urii.app.core.designsystem.UriiStrings.t("Thư viện\nMap mẫu", "Sample\nMaps"),
             icon = Icons.Outlined.Image,
             bgColor = UriiColors.SoftProductsTile,
             iconTint = UriiColors.Primary,
@@ -1188,7 +1134,7 @@ private fun HomeQuickActionsRow(
             modifier = Modifier.weight(1f)
         )
         HomeQuickActionCard(
-            label = "Tạo Map\ntừ ảnh",
+            label = com.urii.app.core.designsystem.UriiStrings.t("Tạo Map\ntừ ảnh", "Image to\nMap"),
             icon = Icons.Filled.AutoFixHigh,
             bgColor = UriiColors.SoftMapsTile,
             iconTint = UriiColors.Warning,
@@ -1196,7 +1142,7 @@ private fun HomeQuickActionsRow(
             modifier = Modifier.weight(1f)
         )
         HomeQuickActionCard(
-            label = "Custom\nOrder",
+            label = com.urii.app.core.designsystem.UriiStrings.t("Đặt làm\nriêng", "Custom\nOrder"),
             icon = Icons.Outlined.Inventory2,
             bgColor = UriiColors.SoftOrderTile,
             iconTint = UriiColors.PrimaryDark,
@@ -1454,7 +1400,7 @@ private fun HomeSectionHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = title,
+            text = com.urii.app.core.designsystem.UriiStrings.auto(title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 18.sp
@@ -1469,7 +1415,7 @@ private fun HomeSectionHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Xem tất cả",
+                text = com.urii.app.core.designsystem.UriiStrings.t("Xem tất cả", "See all"),
                 style = MaterialTheme.typography.labelMedium,
                 color = UriiColors.Primary
             )
