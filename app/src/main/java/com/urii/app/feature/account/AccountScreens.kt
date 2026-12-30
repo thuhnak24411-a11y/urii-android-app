@@ -590,12 +590,18 @@ class AccountViewModel @Inject constructor(
     }
 
     fun updateCoverOnly(coverUrl: String) {
+        val cleaned = coverUrl.trim()
         val uid = sessionStore.currentUser.value?.id
-        settingsStore.setCoverUrlFor(uid, coverUrl.trim())
+        settingsStore.setCoverUrlFor(uid, cleaned)
         viewModelScope.launch {
-            when (val res = repo.updateProfile(UpdateProfileRequest(cover = coverUrl.trim()))) {
-                is ApiResult.Success -> _state.update { it.copy(remoteProfile = res.data, toast = "Đã cập nhật ảnh bìa!") }
-                is ApiResult.Error -> _state.update { it.copy(toast = "Đã lưu ảnh bìa trên thiết bị!") }
+            when (val res = repo.updateProfile(UpdateProfileRequest(cover = cleaned))) {
+                is ApiResult.Success -> {
+                    val savedUid = (res.data.id ?: res.data.mongoId ?: uid).orEmpty()
+                    val savedCover = res.data.cover?.takeIf { it.isNotBlank() } ?: cleaned
+                    settingsStore.setCoverUrlFor(savedUid, savedCover)
+                    _state.update { it.copy(remoteProfile = res.data, toast = UriiStrings.t("Đã lưu ảnh bìa vào tài khoản!", "Cover photo saved to account!")) }
+                }
+                is ApiResult.Error -> _state.update { it.copy(toast = UriiStrings.t("Đã lưu tạm trên máy (${res.message})", "Saved locally (${res.message})")) }
             }
         }
     }
@@ -627,8 +633,14 @@ class AccountViewModel @Inject constructor(
                 cover = cover?.trim()?.ifBlank { null }
             )
             when (val res = repo.updateProfile(req)) {
-                is ApiResult.Success -> _state.update {
-                    it.copy(loading = false, remoteProfile = res.data, toast = "Đã cập nhật hồ sơ thành công!")
+                is ApiResult.Success -> {
+                    val savedUid = (res.data.id ?: res.data.mongoId ?: sessionStore.currentUser.value?.id).orEmpty()
+                    val savedCover = res.data.cover?.takeIf { it.isNotBlank() } ?: cover?.trim().orEmpty()
+                    if (savedCover.isNotBlank()) settingsStore.setCoverUrlFor(savedUid, savedCover)
+                    res.data.bio?.takeIf { it.isNotBlank() }?.let { settingsStore.setBioFor(savedUid, it) }
+                    _state.update {
+                        it.copy(loading = false, remoteProfile = res.data, toast = UriiStrings.t("Đã cập nhật hồ sơ thành công!", "Profile updated successfully!"))
+                    }
                 }
                 is ApiResult.Error -> _state.update { it.copy(loading = false, toast = res.message) }
             }
@@ -930,12 +942,11 @@ fun ProfileEditScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewM
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // Social-Media Style Cover + Overlapping Circular Avatar
             Box(modifier = Modifier.fillMaxWidth().height(214.dp)) {
-                // Full-width Cover Banner
+                // Full-width Cover Banner (per-user cover, defaults to bg_cover_default)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(162.dp)
-                        .background(UriiGradients.BrandRed)
                         .clickable {
                             if (!resolvedCover.isNullOrBlank()) zoomImageUrl = resolvedCover
                         }
@@ -943,23 +954,19 @@ fun ProfileEditScreen(onBack: () -> Unit, onShowMessage: (String) -> Unit, viewM
                     if (!resolvedCover.isNullOrBlank()) {
                         AsyncImage(
                             model = resolvedCover,
-                            contentDescription = "Ảnh bìa",
+                            contentDescription = UriiStrings.t("Ảnh bìa", "Cover photo"),
+                            placeholder = painterResource(R.drawable.bg_cover_default),
+                            error = painterResource(R.drawable.bg_cover_default),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(UriiGradients.BrandRed),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.urii_mascot_wave),
-                                contentDescription = null,
-                                alpha = 0.25f,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(130.dp)
-                            )
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.bg_cover_default),
+                            contentDescription = UriiStrings.t("Ảnh bìa mặc định", "Default cover photo"),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                     // Cover buttons (Zoom / Change)
                     Row(

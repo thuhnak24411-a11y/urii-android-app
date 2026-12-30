@@ -614,7 +614,7 @@ fun BlogDetailScreen(
     var replyText by remember { mutableStateOf("") }
     var showReplyStickers by remember { mutableStateOf(false) }
     var zoomImageUrl by remember { mutableStateOf<String?>(null) }
-    var viewingMember by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var viewingMember by remember { mutableStateOf<Triple<String, String?, String?>?>(null) }
     var showLikesPopup by remember { mutableStateOf(false) }
 
     LaunchedEffect(slug) { viewModel.loadDetail(slug) }
@@ -623,13 +623,14 @@ fun BlogDetailScreen(
     zoomImageUrl?.let { url ->
         ZoomableImageDialog(imageUrl = url, onDismiss = { zoomImageUrl = null })
     }
-    viewingMember?.let { (memberName, memberAvatar) ->
+    viewingMember?.let { (memberName, memberAvatar, memberCover) ->
         val memberPosts = remember(state.blogs, memberName) {
             state.blogs.filter { it.author.equals(memberName, ignoreCase = true) }
         }
         BlogMemberProfileDialog(
             name = memberName,
             avatarUrl = memberAvatar,
+            coverUrl = memberCover ?: memberPosts.firstNotNullOfOrNull { it.cover?.takeIf(String::isNotBlank) },
             posts = memberPosts,
             onDismiss = { viewingMember = null }
         )
@@ -755,7 +756,7 @@ fun BlogDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { viewingMember = (blog.author ?: "Urii") to blog.avatar }
+                        .clickable { viewingMember = Triple(blog.author ?: "Urii", blog.avatar, blog.cover) }
                         .padding(vertical = 2.dp)
                 ) {
                     UserAvatar(avatarUrl = blog.avatar, size = 38.dp)
@@ -887,7 +888,7 @@ fun BlogDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable { viewingMember = (c.author ?: "Thành viên") to c.avatar }
+                                    .clickable { viewingMember = Triple(c.author ?: "Thành viên", c.avatar, c.cover) }
                             ) {
                                 UserAvatar(avatarUrl = c.avatar, size = 34.dp)
                                 Column(Modifier.weight(1f)) {
@@ -987,7 +988,7 @@ fun BlogDetailScreen(
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                         modifier = Modifier
                                                             .clip(RoundedCornerShape(8.dp))
-                                                            .clickable { viewingMember = (r.author ?: "Thành viên") to r.avatar }
+                                                            .clickable { viewingMember = Triple(r.author ?: "Thành viên", r.avatar, r.cover) }
                                                     ) {
                                                         UserAvatar(avatarUrl = r.avatar, size = 26.dp)
                                                         Column(Modifier.weight(1f)) {
@@ -1119,6 +1120,7 @@ fun BlogDetailScreen(
 private fun BlogMemberProfileDialog(
     name: String,
     avatarUrl: String?,
+    coverUrl: String? = null,
     posts: List<BlogDto>,
     onDismiss: () -> Unit
 ) {
@@ -1127,6 +1129,7 @@ private fun BlogMemberProfileDialog(
     }
     val totalViews = remember(posts) { posts.sumOf { it.views } }
     val totalLikes = remember(posts) { posts.sumOf { it.likes } }
+    val resolvedCover = ImageUrlResolver.resolve(coverUrl?.takeIf { it.isNotBlank() })
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1146,22 +1149,23 @@ private fun BlogMemberProfileDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Cover banner + overlapping circular avatar (warm cream gradient behind transparent character art)
+                // Cover banner + overlapping circular avatar (user's saved cover, fallback to bg_cover_default)
                 Box(modifier = Modifier.fillMaxWidth().height(152.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(114.dp)
-                            .background(com.urii.app.core.designsystem.UriiGradients.WarmCream)
-                    ) {
+                    if (!resolvedCover.isNullOrBlank()) {
+                        AsyncImage(
+                            model = resolvedCover,
+                            contentDescription = "Ảnh bìa",
+                            placeholder = painterResource(R.drawable.bg_cover_default),
+                            error = painterResource(R.drawable.bg_cover_default),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(114.dp)
+                        )
+                    } else {
                         Image(
-                            painter = painterResource(R.drawable.bg_character_4),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            alignment = Alignment.BottomCenter,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = 6.dp, start = 8.dp, end = 8.dp)
+                            painter = painterResource(R.drawable.bg_cover_default),
+                            contentDescription = "Ảnh bìa mặc định",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(114.dp)
                         )
                     }
                     Surface(

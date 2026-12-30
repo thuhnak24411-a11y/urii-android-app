@@ -43,7 +43,7 @@ function blogFilter(value) {
 async function enrichBlogs(blogs) {
   const userIds = [...new Set(blogs.map((b) => b.userId).filter(Boolean).map(String))];
   const users = userIds.length
-    ? await User.find({ _id: { $in: userIds } }).select('name avatar').lean()
+    ? await User.find({ _id: { $in: userIds } }).select('name avatar cover').lean()
     : [];
   const usersById = new Map(users.map((u) => [String(u._id), u]));
   return blogs.map((blog) => {
@@ -53,6 +53,7 @@ async function enrichBlogs(blogs) {
       ...blog,
       author: blog.author || user?.name || 'Urii',
       avatar: blog.avatar || user?.avatar || 'images/avatar-non.jpg',
+      cover: blog.cover || user?.cover || '',
       category: blog.category || category?.name || '',
       categorySlug: blog.categorySlug || category?.slug || ''
     };

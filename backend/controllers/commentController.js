@@ -41,7 +41,7 @@ async function enrichComments(comments) {
     )
   ];
   const users = allUserIds.length
-    ? await User.find({ _id: { $in: allUserIds } }).select('name avatar role').lean()
+    ? await User.find({ _id: { $in: allUserIds } }).select('name avatar cover role').lean()
     : [];
   const usersById = new Map(users.map((u) => [String(u._id), u]));
 
@@ -57,6 +57,7 @@ async function enrichComments(comments) {
         ...reply,
         author: reply.author || replyUser?.name || (reply.role === 'admin' ? 'Urii Admin' : 'Khách hàng'),
         avatar: reply.avatar || replyUser?.avatar || 'images/avatar-non.jpg',
+        cover: replyUser?.cover || '',
         createdAt: replyCreatedAt,
         time: formatRelativeTime(replyCreatedAt),
         replyTo: reply.replyTo,
@@ -69,6 +70,7 @@ async function enrichComments(comments) {
       ...comment,
       author: comment.author || user?.name || 'Khách hàng',
       avatar: comment.avatar || user?.avatar || 'images/avatar-non.jpg',
+      cover: user?.cover || '',
       createdAt,
       time: dynamicTime,
       reactions: Array.isArray(comment.reactions) ? comment.reactions : [],
