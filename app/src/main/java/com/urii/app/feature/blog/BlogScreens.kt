@@ -1146,20 +1146,24 @@ private fun BlogMemberProfileDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Cover banner + overlapping circular avatar
-                Box(modifier = Modifier.fillMaxWidth().height(144.dp)) {
-                    Image(
-                        painter = painterResource(R.drawable.bg_character_4),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().height(106.dp)
-                    )
+                // Cover banner + overlapping circular avatar (warm cream gradient behind transparent character art)
+                Box(modifier = Modifier.fillMaxWidth().height(152.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(106.dp)
-                            .background(Color.Black.copy(alpha = 0.14f))
-                    )
+                            .height(114.dp)
+                            .background(com.urii.app.core.designsystem.UriiGradients.WarmCream)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.bg_character_4),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.BottomCenter,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = 6.dp, start = 8.dp, end = 8.dp)
+                        )
+                    }
                     Surface(
                         shape = CircleShape,
                         color = Color.Black.copy(alpha = 0.45f),

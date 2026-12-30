@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -964,15 +965,13 @@ private fun HeroBannerCarousel(
                 shadowElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentHeight()
-                    .heightIn(min = 196.dp)
+                    .height(220.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .clickable(onClick = onClick)
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight()
+                        .fillMaxSize()
                         .background(com.urii.app.core.designsystem.UriiGradients.BrandRed)
                 ) {
                     val bgRes = when (page) {
@@ -983,76 +982,81 @@ private fun HeroBannerCarousel(
                     Image(
                         painter = painterResource(bgRes),
                         contentDescription = slide.title,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.CenterEnd,
-                        modifier = Modifier.matchParentSize()
+                        contentScale = ContentScale.Fit,
+                        alignment = Alignment.BottomEnd,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .fillMaxHeight()
+                            .padding(top = 8.dp, bottom = 6.dp, end = 2.dp)
                     )
-                    // Smooth brand-red gradient fading open to the right over character art
+                    // Translucent brand-red gradient: crisp contrast on left, bright transparent characters on right
                     Box(
                         modifier = Modifier
                             .matchParentSize()
                             .background(
                                 Brush.horizontalGradient(
-                                    0.0f to Color(0xF57D1018),
-                                    0.42f to Color(0xE0A8000A),
-                                    0.72f to Color(0x55B20D16),
-                                    1.0f to Color(0x187D1018)
+                                    0.0f to Color(0xC87D1018),
+                                    0.38f to Color(0x94A8000A),
+                                    0.64f to Color(0x2EB20D16),
+                                    0.85f to Color(0x087D1018),
+                                    1.0f to Color.Transparent
                                 )
                             )
                     )
-                    // Natural height layout — crisp cream/white copy over deep brand red
+                    // Fixed-height uniform layout across all 3 carousel slides
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth(0.67f)
-                            .padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 22.dp)
+                            .fillMaxHeight()
+                            .fillMaxWidth(0.66f)
+                            .padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 22.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color(0xFFFFF0C2).copy(alpha = 0.96f),
-                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.4f))
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFFFFF0C2).copy(alpha = 0.96f),
+                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.4f))
+                            ) {
+                                Text(
+                                    text = slide.badge,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color(0xFF7D1018),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                             Text(
-                                text = slide.badge,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color(0xFF7D1018),
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                text = slide.title,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 17.sp,
+                                    lineHeight = 21.sp
+                                ),
+                                color = Color.White,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = slide.subtitle,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 15.sp
+                                ),
+                                color = Color(0xFFFFF3D4),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = slide.title,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 17.sp,
-                                lineHeight = 22.sp
-                            ),
-                            color = Color.White,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(5.dp))
-                        Text(
-                            text = slide.subtitle,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp
-                            ),
-                            color = Color(0xFFFFF3D4),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
                         Surface(
                             shape = RoundedCornerShape(24.dp),
                             color = Color(0xFFFFF8E8),
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 40.dp)
                                 .clip(RoundedCornerShape(24.dp))
                                 .clickable(onClick = onClick)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {

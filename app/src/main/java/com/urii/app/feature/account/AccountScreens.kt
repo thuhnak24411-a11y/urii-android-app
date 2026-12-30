@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -225,18 +226,18 @@ fun AccountHubScreen(
                         .fillMaxWidth()
                         .background(UriiGradients.WarmCream)
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        // Half-width/height character illustration anchored neatly at bottom-right (no full zoom!)
+                    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 102.dp)) {
+                        // Transparent RGBA character art anchored neatly at bottom-right (no gray box, generous size!)
                         Image(
                             painter = painterResource(R.drawable.bg_character_4),
                             contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alignment = Alignment.Center,
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.BottomEnd,
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .fillMaxWidth(0.46f)
-                                .height(64.dp)
-                                .graphicsLayer(alpha = 0.42f)
+                                .height(80.dp)
+                                .padding(end = 6.dp)
+                                .graphicsLayer(alpha = 0.56f)
                         )
                         Row(
                             modifier = Modifier
@@ -1801,8 +1802,9 @@ fun AboutScreen(
                     Image(
                         painter = painterResource(R.drawable.bg_character_2),
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize().graphicsLayer(alpha = 0.28f)
+                        contentScale = ContentScale.Fit,
+                        alignment = Alignment.BottomCenter,
+                        modifier = Modifier.matchParentSize().graphicsLayer(alpha = 0.34f)
                     )
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(20.dp),
